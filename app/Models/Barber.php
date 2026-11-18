@@ -25,7 +25,7 @@ class Barber extends Model
     /**
      * Relasi barber dengan barbershop.
      */
-    public function goBarberShop(): BelongsTo
+    public function goBarbershop(): BelongsTo
     {
         return $this->belongsTo(
             GoBarberShop::class,
@@ -51,6 +51,6 @@ class Barber extends Model
      */
     protected function tenantRelationship(): ?string
     {
-        return 'goBarberShop';
+        return 'goBarbershop';
     }
 }

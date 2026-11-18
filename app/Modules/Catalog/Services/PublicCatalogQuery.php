@@ -25,6 +25,7 @@ final class PublicCatalogQuery
             'services' => Service::query()
                 ->withoutGlobalScope('tenant')
                 ->where('go_barbershop_id', $barbershopId)
+                ->where('is_available', true)
                 ->orderBy('service_name')
                 ->get([
                     'service_id',
@@ -33,6 +34,7 @@ final class PublicCatalogQuery
                     'photo',
                     'price',
                     'duration',
+                    'is_available',
                 ]),
             'barbers' => Barber::query()
                 ->withoutGlobalScope('tenant')

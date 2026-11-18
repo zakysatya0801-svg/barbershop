@@ -24,6 +24,18 @@ class Service extends Model
         'is_available',
     ];
 
+    /**
+     * Setiap service dimiliki oleh satu barbershop.
+     */
+    public function goBarbershop(): BelongsTo
+    {
+        return $this->belongsTo(
+            GoBarberShop::class,
+            'go_barbershop_id',
+            'go_barbershop_id'
+        );
+    }
+
     protected function casts(): array
     {
         return [
@@ -33,16 +45,8 @@ class Service extends Model
         ];
     }
 
-    public function goBarberShop(): BelongsTo
-    {
-        return $this->belongsTo(
-            GoBarberShop::class,
-            'go_barbershop_id',
-            'go_barbershop_id'
-        );
-    }
     public function getRouteKeyName(): string
-{
-    return 'service_id';
-}
+    {
+        return 'service_id';
+    }
 }

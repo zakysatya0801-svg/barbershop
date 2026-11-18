@@ -15,13 +15,10 @@ class Owner extends Model
     protected $fillable = [
         'nama_owners',
         'email',
-        'phonr',
+        'phone',
         'admin_id',
     ];
 
-    /**
-     * Relasi Owner dengan Admin.
-     */
     public function admin(): BelongsTo
     {
         return $this->belongsTo(
@@ -31,9 +28,6 @@ class Owner extends Model
         );
     }
 
-    /**
-     * Mengambil semua barbershop milik Owner.
-     */
     public function goBarberShops(): HasMany
     {
         return $this->hasMany(

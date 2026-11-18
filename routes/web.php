@@ -1,18 +1,17 @@
-
 <?php
-
-use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BarbershopQrScanController;
 use App\Http\Controllers\BookingController;
+use App\Http\Controllers\Owner\BarberController;
+use App\Http\Controllers\Owner\ServiceController;
+use App\Http\Controllers\OwnerDashboardController;
 use App\Http\Controllers\ShopDetailController;
 use App\Http\Controllers\ShopExploreController;
-use App\Http\Controllers\Owner\ServiceController;
-
 use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureClientOwner;
 use App\Http\Middleware\ResolveShopContext;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -133,29 +132,41 @@ Route::view('/admin/dashboard', 'pages.admin.dashboard')
 |--------------------------------------------------------------------------
 */
 
+Route::get('/owner/dashboard', [OwnerDashboardController::class, 'index'])
+    ->middleware(['auth', EnsureClientOwner::class])
+    ->name('client.dashboard');
+
 Route::middleware(['auth', ResolveShopContext::class])
     ->prefix('owner')
     ->name('owner.')
     ->group(function (): void {
 
+        // Halaman pengelolaan barbershop
         Route::view('/barbershop', 'base-client.barbershop')
             ->name('barbershop');
 
+        // Halaman pengelolaan booking
         Route::view('/booking', 'base-client.booking')
             ->name('booking');
 
-        Route::view('/barber', 'base-client.barber')
-            ->name('barber');
-
+        // Halaman pengelolaan profil
         Route::view('/profil', 'base-client.profil')
             ->name('profil');
 
-        /*
-        |--------------------------------------------------------------------------
-        | CRUD LAYANAN BARBERSHOP - MODUL 7
-        |--------------------------------------------------------------------------
-        */
+        // CRUD barber
+        Route::get('/barber', [BarberController::class, 'index'])
+            ->name('barber');
 
+        Route::get('/barber/create', [BarberController::class, 'create'])
+            ->name('barber.create');
+
+        Route::post('/barber', [BarberController::class, 'store'])
+            ->name('barber.store');
+
+        Route::delete('/barber/{barber}', [BarberController::class, 'destroy'])
+            ->name('barber.destroy');
+
+        // CRUD layanan
         Route::resource('layanan', ServiceController::class)
             ->except(['show'])
             ->parameters([

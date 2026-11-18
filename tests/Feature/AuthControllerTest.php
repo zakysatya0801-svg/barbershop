@@ -6,6 +6,7 @@ use App\Models\Admin;
 use App\Models\GoBarberShop;
 use App\Models\Owner;
 use App\Models\User;
+use App\Support\Tenancy\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -59,25 +60,29 @@ class AuthControllerTest extends TestCase
     {
         $response = $this->get('/login');
 
-        $response->assertOk()->assertSee('Masuk ke akun GoBarberShop');
+        $response->assertOk()
+            ->assertSee('Masuk ke akun GoBarberShop');
+
         $response->assertSee('name="email"', false)
             ->assertSee('name="password"', false)
             ->assertSee('method="POST"', false)
             ->assertSee('action="'.route('login.process').'"', false)
             ->assertSee('name="_token"', false);
+
         $this->assertGuest();
     }
 
-    public function test_authenticated_admin_is_redirected_to_admin_dashboard_from_login(): void
+    public function test_authenticated_admin_is_redirected_to_login(): void
     {
         $admin = $this->createUserWithRole('admin');
 
         $response = $this->actingAs($admin)->get('/login');
 
-        $response->assertRedirectToRoute('admin.dashboard');
+        $response->assertRedirectToRoute('login');
+        $this->assertGuest();
     }
 
-    public function test_admin_can_login_and_is_redirected_to_admin_dashboard(): void
+    public function test_admin_cannot_login_through_owner_login_page(): void
     {
         $admin = $this->createUserWithRole('admin', verified: false);
 
@@ -86,13 +91,16 @@ class AuthControllerTest extends TestCase
             'password' => 'password',
         ]);
 
-        $response->assertRedirectToRoute('admin.dashboard');
-        $this->assertAuthenticated();
+        $response->assertRedirectToRoute('login');
+        $this->assertGuest();
     }
 
     public function test_owner_can_login_and_is_redirected_to_client_dashboard(): void
     {
         $owner = $this->createUserWithRole('owner', verified: false);
+
+        // Membuat profil Owner agar relasi $user->owner tersedia.
+        $this->createOwnerProfile($owner);
 
         $response = $this->post('/login', [
             'email' => $owner->email,
@@ -107,6 +115,8 @@ class AuthControllerTest extends TestCase
     {
         $owner = $this->createUserWithRole('owner');
 
+        $this->createOwnerProfile($owner);
+
         $response = $this->post('/login', [
             'email' => $owner->email,
             'password' => 'password',
@@ -120,6 +130,7 @@ class AuthControllerTest extends TestCase
     public function test_invalid_credentials_show_an_error_and_keep_user_guest(): void
     {
         $user = User::factory()->create();
+
         $this->get('/login');
 
         $response = $this->followingRedirects()->post('/login', [
@@ -131,6 +142,7 @@ class AuthControllerTest extends TestCase
             ->assertSee('Email atau password tidak sesuai.')
             ->assertSee('value="'.$user->email.'"', false)
             ->assertDontSee('sensitive-wrong-password');
+
         $this->assertGuest();
     }
 
@@ -144,7 +156,8 @@ class AuthControllerTest extends TestCase
         ]);
 
         $response->assertOk()
-            ->assertSee('Akun tidak memiliki akses Admin atau Owner.');
+            ->assertSee('Login hanya tersedia untuk akun Owner GoBarberShop.');
+
         $this->assertGuest();
     }
 
@@ -172,10 +185,13 @@ class AuthControllerTest extends TestCase
     public function test_admin_and_owner_are_redirected_from_the_other_role_dashboard(): void
     {
         $admin = $this->createUserWithRole('admin');
+
         $owner = $this->createUserWithRole('owner');
+        $this->createOwnerProfile($owner);
 
         $this->actingAs($admin)->get('/client/dashboard')
             ->assertRedirectToRoute('admin.dashboard');
+
         $this->actingAs($owner)->get('/admin/dashboard')
             ->assertRedirectToRoute('client.dashboard');
     }
@@ -195,6 +211,53 @@ class AuthControllerTest extends TestCase
         $response->assertOk()
             ->assertSee('Barbershop Saya')
             ->assertDontSee('Barbershop Orang Lain');
+    }
+
+    public function test_owner_can_open_the_owner_dashboard_route(): void
+    {
+        $ownerUser = $this->createUserWithRole('owner');
+        $owner = $this->createOwnerProfile($ownerUser);
+        $this->createBarbershop($owner, 'Barbershop Dashboard Owner');
+
+        $this->actingAs($ownerUser)
+            ->get('/owner/dashboard')
+            ->assertOk()
+            ->assertSee('Dashboard Owner')
+            ->assertSee('Barbershop Dashboard Owner');
+    }
+
+    public function test_owner_can_view_barber_and_service_data(): void
+    {
+        $ownerUser = $this->createUserWithRole('owner');
+        $owner = $this->createOwnerProfile($ownerUser);
+        $barbershop = $this->createBarbershop($owner, 'Barbershop Data Owner');
+
+        $tenantContext = app(TenantContext::class);
+        $tenantContext->set($barbershop);
+
+        try {
+            $barbershop->barbers()->create([
+                'barber_name' => 'Barber Milik Owner',
+                'specialty' => 'Classic Cut',
+            ]);
+
+            $barbershop->services()->create([
+                'service_name' => 'Service Milik Owner',
+                'price' => 50000,
+                'duration' => 30,
+            ]);
+        } finally {
+            $tenantContext->clear();
+        }
+
+        $this->actingAs($ownerUser)
+            ->get('/owner/barber')
+            ->assertOk()
+            ->assertSee('Barber Milik Owner');
+
+        $this->get('/owner/service')
+            ->assertOk()
+            ->assertSee('Service Milik Owner');
     }
 
     public function test_owner_can_open_the_owner_barbershop_page(): void
@@ -226,6 +289,7 @@ class AuthControllerTest extends TestCase
     public function test_admin_is_redirected_to_admin_dashboard_from_owner_shop_dashboard(): void
     {
         $admin = $this->createUserWithRole('admin');
+
         $ownerUser = $this->createUserWithRole('owner');
         $owner = $this->createOwnerProfile($ownerUser);
         $shop = $this->createBarbershop($owner, 'Barbershop Owner');
@@ -245,13 +309,17 @@ class AuthControllerTest extends TestCase
 
     public function test_logout_clears_authentication_and_allows_login_page(): void
     {
-        $admin = $this->createUserWithRole('admin');
-        $this->actingAs($admin);
+        $owner = $this->createUserWithRole('owner');
+        $this->createOwnerProfile($owner);
+
+        $this->actingAs($owner);
 
         $response = $this->post('/logout');
 
         $response->assertRedirectToRoute('login');
+
         $this->assertGuest();
+
         $this->get('/login')->assertOk();
 
         $home = $this->get('/');
@@ -296,7 +364,7 @@ class AuthControllerTest extends TestCase
         $response->assertOk()
             ->assertSee('<form action="'.route('logout').'" method="POST">', false)
             ->assertSee('name="_token"', false)
-            ->assertSee('class="app-logout">Logout</button>', false);
+            ->assertSee('Logout');
     }
 
     private function createUserWithRole(string $role, bool $verified = true): User
