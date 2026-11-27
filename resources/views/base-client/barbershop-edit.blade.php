@@ -37,6 +37,25 @@
                     @enderror
                 </div>
 
+                {{-- Lokasi barbershop. --}}
+                <div class="mb-3">
+                    <label for="location_text" class="form-label">Lokasi Barbershop</label>
+
+                    <input
+                        type="text"
+                        name="location_text"
+                        id="location_text"
+                        class="form-control @error('location_text') is-invalid @enderror"
+                        value="{{ old('location_text', $barbershop->location_label) }}"
+                        placeholder="Contoh: Jl. Sudirman No. 10, Jakarta Selatan"
+                        required
+                    >
+
+                    @error('location_text')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
+                </div>
+
                 {{-- Deskripsi barbershop. --}}
                 <div class="mb-3">
                     <label class="form-label">Deskripsi</label>

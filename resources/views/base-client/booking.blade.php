@@ -33,6 +33,7 @@
                             <tr>
                                 <th>No</th>
                                 <th>Customer</th>
+                                <th>No. HP</th>
                                 <th>Barbershop</th>
                                 <th>Service</th>
                                 <th>Barber</th>
@@ -50,6 +51,10 @@
                                     {{-- Nama customer dari relasi customer. --}}
                                     <td>
                                         {{ $booking->customer->name ?? '-' }}
+                                    </td>
+
+                                    <td>
+                                        {{ $booking->customer->phone ?? '-' }}
                                     </td>
 
                                     {{-- Nama barbershop dari relasi goBarberShop. --}}

@@ -142,7 +142,7 @@
                         $rating  = $shop->reviews_avg_rating ?? null;
                         $reviews = $shop->reviews_count ?? 0;
                         $wide    = $loop->index < 2;
-                        $place   = collect([$shop->location?->city, $shop->location?->province])->filter()->implode(', ');
+                        $place   = $shop->location_label;
                     @endphp
 
                     @if($wide)

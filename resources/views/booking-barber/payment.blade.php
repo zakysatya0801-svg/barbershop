@@ -235,6 +235,41 @@
             font-size: 23px;
         }
 
+        .customer-contact {
+            margin-bottom: 20px;
+        }
+
+        .customer-contact h3 {
+            font-size: 14px;
+            margin-bottom: 12px;
+        }
+
+        .customer-contact label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .customer-contact input {
+            width: 100%;
+            padding: 11px 12px;
+            border: 1px solid #d0d5dd;
+            border-radius: 8px;
+            font: inherit;
+            font-size: 13px;
+        }
+
+        .customer-contact .field {
+            margin-bottom: 12px;
+        }
+
+        .field-error {
+            margin-top: 5px;
+            color: #dc2626;
+            font-size: 11px;
+        }
+
         .btn-pay,
         .btn-failed {
             width: 100%;
@@ -472,6 +507,42 @@
                 onsubmit="return confirm('Apakah kamu yakin ingin mengonfirmasi reservasi ini?')"
             >
                 @csrf
+
+                <div class="customer-contact">
+                    <h3>Informasi Customer</h3>
+
+                    <div class="field">
+                        <label for="customer_name">Nama lengkap</label>
+                        <input
+                            type="text"
+                            id="customer_name"
+                            name="customer_name"
+                            value="{{ old('customer_name') }}"
+                            maxlength="255"
+                            autocomplete="name"
+                            required
+                        >
+                        @error('customer_name')
+                            <div class="field-error">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="field">
+                        <label for="customer_phone">Nomor HP</label>
+                        <input
+                            type="tel"
+                            id="customer_phone"
+                            name="customer_phone"
+                            value="{{ old('customer_phone') }}"
+                            maxlength="20"
+                            autocomplete="tel"
+                            required
+                        >
+                        @error('customer_phone')
+                            <div class="field-error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
 
                 <button type="submit" class="btn-pay">
                     Konfirmasi Pembayaran →

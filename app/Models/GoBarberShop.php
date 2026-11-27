@@ -20,6 +20,7 @@ class GoBarberShop extends Model
     protected $fillable = [
         'owner_id',
         'location_id',
+        'location_text',
         'barbershop_name',
         'description',
         'photo',
@@ -70,6 +71,24 @@ class GoBarberShop extends Model
             Location::class,
             'location_id',
             'location_id'
+        );
+    }
+
+    protected function locationLabel(): Attribute
+    {
+        return Attribute::make(
+            get: function (): string {
+                $locationText = trim((string) $this->location_text);
+
+                if ($locationText !== '') {
+                    return $locationText;
+                }
+
+                return collect([
+                    $this->location?->city,
+                    $this->location?->province,
+                ])->filter()->implode(', ');
+            },
         );
     }
 

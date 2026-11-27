@@ -141,7 +141,7 @@
                             <h3>{{ $shop->barbershop_name }}</h3>
 
                             <div class="shop-location">
-                                📍 {{ $shop->location->city ?? 'Lokasi belum tersedia' }}
+                                📍 {{ $shop->location_label ?: 'Lokasi belum tersedia' }}
                             </div>
 
                             <p class="shop-description">

@@ -70,6 +70,7 @@ class BarbershopController extends Controller
 
         $validated = $request->validate([
             'barbershop_name' => 'required|string|max:255',
+            'location_text' => 'required|string|max:255',
             'description' => 'nullable|string',
             'photo' => 'nullable|image|max:2048',
             'open_time' => 'required|date_format:H:i',
@@ -98,6 +99,7 @@ class BarbershopController extends Controller
         // Pastikan barbershop benar-benar milik Owner yang login.
         $barbershop = $owner->goBarberShops()
             ->where('go_barbershop_id', $id)
+            ->with('location')
             ->firstOrFail();
 
         return view('base-client.barbershop-edit', [
@@ -120,6 +122,7 @@ class BarbershopController extends Controller
 
         $validated = $request->validate([
             'barbershop_name' => 'required|string|max:255',
+            'location_text' => 'required|string|max:255',
             'description' => 'nullable|string',
             'photo' => 'nullable|image|max:2048',
             'open_time' => 'required|date_format:H:i',

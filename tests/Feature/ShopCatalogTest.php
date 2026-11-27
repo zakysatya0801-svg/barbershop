@@ -68,6 +68,25 @@ class ShopCatalogTest extends TestCase
             ->assertSee($photoUrl, false);
     }
 
+    public function test_shop_explore_and_detail_display_and_filter_by_the_typed_location(): void
+    {
+        $shop = $this->createShopWithCatalog();
+        $locationText = 'Jl. Sudirman No. 10, Jakarta Selatan';
+        $shop->update(['location_text' => $locationText]);
+
+        $this->get(route('shops.explore'))
+            ->assertOk()
+            ->assertSee($locationText);
+
+        $this->get(route('shops.show', $shop->go_barbershop_id))
+            ->assertOk()
+            ->assertSee($locationText);
+
+        $this->get(route('shops.explore', ['city' => $locationText]))
+            ->assertOk()
+            ->assertSee($shop->barbershop_name);
+    }
+
     public function test_booking_service_selection_uses_the_selected_shop_catalog(): void
     {
         $shop = $this->createShopWithCatalog();
