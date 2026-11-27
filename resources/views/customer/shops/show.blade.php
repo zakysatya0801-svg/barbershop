@@ -107,7 +107,7 @@
                 <h1>{{ $barbershop->barbershop_name }}</h1>
                 <div class="cover-location">
                     <span>📍</span>
-                    <span>{{ $barbershop->location?->city ?? 'Lokasi belum tersedia' }}{{ $barbershop->location?->province ? ', ' . $barbershop->location->province : '' }}</span>
+                    <span>{{ $barbershop->location_label ?: 'Lokasi belum tersedia' }}</span>
                 </div>
             </div>
         </div>
@@ -230,7 +230,7 @@
 
             <section class="detail-card">
                 <div class="section-head"><h2>Lokasi</h2></div>
-                <p class="description">{{ $barbershop->location?->city ?? 'Kota belum tersedia' }}{{ $barbershop->location?->province ? ', ' . $barbershop->location->province : '' }}</p>
+                <p class="description">{{ $barbershop->location_label ?: 'Lokasi belum tersedia' }}</p>
             </section>
         </aside>
     </div>

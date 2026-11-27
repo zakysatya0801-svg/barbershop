@@ -30,8 +30,16 @@ class ShopExploreController extends Controller
 
         // Filter berdasarkan kota.
         if ($request->filled('city')) {
-            $query->whereHas('location', function ($q) use ($request) {
-                $q->where('city', $request->city);
+            $query->where(function (Builder $query) use ($request): void {
+                $query->where('location_text', $request->city)
+                    ->orWhere(function (Builder $legacyQuery) use ($request): void {
+                        $legacyQuery->where(function (Builder $locationTextQuery): void {
+                            $locationTextQuery->whereNull('location_text')
+                                ->orWhere('location_text', '');
+                        })->whereHas('location', function (Builder $locationQuery) use ($request): void {
+                            $locationQuery->where('city', $request->city);
+                        });
+                    });
             });
         }
 
@@ -58,7 +66,18 @@ class ShopExploreController extends Controller
         $cities = Location::whereNotNull('city')
             ->distinct()
             ->orderBy('city')
-            ->pluck('city');
+            ->pluck('city')
+            ->merge(
+                GoBarberShop::query()
+                    ->whereNotNull('location_text')
+                    ->where('location_text', '!=', '')
+                    ->distinct()
+                    ->orderBy('location_text')
+                    ->pluck('location_text')
+            )
+            ->unique()
+            ->sort()
+            ->values();
 
         // Menampilkan halaman Jelajah Barbershop.
         return view('customer.shops.index', [

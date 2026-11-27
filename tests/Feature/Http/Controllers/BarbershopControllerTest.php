@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Controllers;
 
 use App\Models\Admin;
+use App\Models\Location;
 use App\Models\Owner;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,11 +17,19 @@ class BarbershopControllerTest extends TestCase
     {
         $owner = $this->createOwner();
         $otherOwner = $this->createOwner();
+        $locationText = 'Jl. Sudirman No. 10, Jakarta Selatan';
 
-        $response = $this->actingAs($owner->admin->user)->post(
+        $this->actingAs($owner->admin->user)
+            ->get(route('owner.barbershop.create'))
+            ->assertOk()
+            ->assertSee('name="location_text"', false)
+            ->assertDontSee('name="location_id"', false);
+
+        $response = $this->post(
             route('owner.barbershop.store'),
             [
                 'barbershop_name' => 'Nopal Barber',
+                'location_text' => $locationText,
                 'description' => 'Potong rambut profesional',
                 'open_time' => '09:00',
                 'close_time' => '18:00',
@@ -34,6 +43,7 @@ class BarbershopControllerTest extends TestCase
         $this->assertDatabaseHas('go_barbershops', [
             'owner_id' => $owner->owner_id,
             'barbershop_name' => 'Nopal Barber',
+            'location_text' => $locationText,
             'description' => 'Potong rambut profesional',
             'open_time' => '09:00',
             'close_time' => '18:00',
@@ -47,8 +57,13 @@ class BarbershopControllerTest extends TestCase
     public function test_owner_dashboard_displays_the_saved_barbershop_photo_url(): void
     {
         $owner = $this->createOwner();
+        $location = Location::query()->create([
+            'city' => 'Banyuwangi',
+            'province' => 'Jawa Timur',
+        ]);
         $barbershop = $owner->goBarberShops()->create([
             'barbershop_name' => 'Devi BER',
+            'location_id' => $location->location_id,
             'description' => 'Barbershop test',
             'photo' => 'images/barbershops/devi-ber.jpg',
             'open_time' => '09:00',
@@ -58,7 +73,45 @@ class BarbershopControllerTest extends TestCase
         $this->actingAs($owner->admin->user)
             ->get(route('owner.barbershop.edit', $barbershop->go_barbershop_id))
             ->assertOk()
-            ->assertSee(asset('images/barbershops/devi-ber.jpg'), false);
+            ->assertSee(asset('images/barbershops/devi-ber.jpg'), false)
+            ->assertSee('name="location_text"', false)
+            ->assertSee('value="Banyuwangi, Jawa Timur"', false)
+            ->assertDontSee('name="location_id"', false);
+    }
+
+    public function test_owner_can_update_the_barbershop_location(): void
+    {
+        $owner = $this->createOwner();
+        $previousLocation = Location::query()->create([
+            'city' => 'Banyuwangi',
+            'province' => 'Jawa Timur',
+        ]);
+        $locationText = 'Jl. Darmo, Surabaya';
+        $barbershop = $owner->goBarberShops()->create([
+            'barbershop_name' => 'Devi BER',
+            'location_id' => $previousLocation->location_id,
+            'description' => 'Barbershop test',
+            'open_time' => '09:00',
+            'close_time' => '18:00',
+        ]);
+
+        $response = $this->actingAs($owner->admin->user)
+            ->put(route('owner.barbershop.update', $barbershop->go_barbershop_id), [
+                'barbershop_name' => 'Devi BER',
+                'location_text' => $locationText,
+                'description' => 'Barbershop test',
+                'open_time' => '09:00',
+                'close_time' => '18:00',
+            ]);
+
+        $response->assertRedirectToRoute('owner.barbershop')
+            ->assertSessionHas('success', 'Barbershop berhasil diperbarui.');
+
+        $this->assertDatabaseHas('go_barbershops', [
+            'go_barbershop_id' => $barbershop->go_barbershop_id,
+            'location_id' => $previousLocation->location_id,
+            'location_text' => $locationText,
+        ]);
     }
 
     private function createOwner(): Owner
