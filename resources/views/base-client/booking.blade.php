@@ -13,6 +13,11 @@
             {{ session('success') }}
         </div>
     @endif
+    @if (session('error'))
+        <div class="alert alert-danger">
+            {{ session('error') }}
+        </div>
+    @endif
 
     <div class="card">
         <div class="card-header">
@@ -34,6 +39,7 @@
                                 <th>No</th>
                                 <th>Customer</th>
                                 <th>No. HP</th>
+                                <th>Kode Booking</th>
                                 <th>Barbershop</th>
                                 <th>Service</th>
                                 <th>Barber</th>
@@ -44,6 +50,9 @@
                         </thead>
 
                         <tbody>
+                            @php
+                                $handledBookingKeys = [];
+                            @endphp
                             @foreach ($bookings as $booking)
                                 <tr>
                                     <td>{{ $loop->iteration }}</td>
@@ -56,6 +65,8 @@
                                     <td>
                                         {{ $booking->customer->phone ?? '-' }}
                                     </td>
+
+                                    <td>{{ $booking->booking_code ?? '-' }}</td>
 
                                     {{-- Nama barbershop dari relasi goBarberShop. --}}
                                     <td>
@@ -90,11 +101,43 @@
                                                 'cancelled' => 'danger',
                                                 default => 'secondary',
                                             };
+                                            $statusLabel = match ($booking->status) {
+                                                'pending' => 'Menunggu Verifikasi',
+                                                'confirmed' => 'Dikonfirmasi',
+                                                'completed' => 'Selesai',
+                                                'cancelled' => 'Dibatalkan',
+                                                default => ucfirst($booking->status),
+                                            };
+                                            $bookingKey = $booking->booking_code
+                                                ?: 'legacy-booking-'.$booking->booking_id;
+                                            $showCompletionAction = $booking->status === 'pending'
+                                                && ! in_array($bookingKey, $handledBookingKeys, true);
+
+                                            if ($showCompletionAction) {
+                                                $handledBookingKeys[] = $bookingKey;
+                                            }
                                         @endphp
 
                                         <span class="badge bg-{{ $statusClass }}">
-                                            {{ ucfirst($booking->status) }}
+                                            {{ $statusLabel }}
                                         </span>
+
+                                        @if ($booking->status === 'cancelled' && $booking->cancellation_reason)
+                                            <div class="small mt-1">Alasan: {{ $booking->cancellation_reason }}</div>
+                                        @endif
+
+                                        @if ($showCompletionAction)
+                                            <form
+                                                action="{{ route('owner.booking.complete', $booking->booking_id) }}"
+                                                method="POST"
+                                                class="mt-2"
+                                            >
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-primary">
+                                                    Tandai Selesai
+                                                </button>
+                                            </form>
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach

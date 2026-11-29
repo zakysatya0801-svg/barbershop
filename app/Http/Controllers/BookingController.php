@@ -7,12 +7,215 @@ use App\Models\Customer;
 use App\Models\GoBarberShop;
 use App\Modules\Catalog\Services\PublicCatalogQuery;
 use App\Support\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 
 class BookingController extends Controller
 {
+    public function reservationLookup(): View
+    {
+        $lookup = session()->pull('reservation_lookup');
+        $reservations = new EloquentCollection;
+
+        if (is_array($lookup)) {
+            $reservations = $this->findCustomerReservations(
+                $lookup['booking_code']
+            );
+        }
+
+        return view('booking-barber.reservation', [
+            'reservations' => $reservations,
+            'bookingCode' => $lookup['booking_code'] ?? '',
+            'notFound' => is_array($lookup) && $reservations->isEmpty(),
+            'canCancel' => $this->canCancelReservations($reservations),
+        ]);
+    }
+
+    public function lookupReservation(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'booking_code' => ['required', 'string', 'max:35'],
+        ], [
+            'booking_code.required' => 'Kode booking wajib diisi.',
+        ]);
+
+        return redirect()
+            ->route('booking.reservation')
+            ->with('reservation_lookup', [
+                'booking_code' => strtoupper(trim($validated['booking_code'])),
+            ]);
+    }
+
+    public function cancelReservation(
+        Request $request,
+        TenantContext $tenantContext
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'booking_code' => ['required', 'string', 'max:35'],
+            'cancellation_reason' => ['required', 'string', 'max:500'],
+        ], [
+            'booking_code.required' => 'Kode booking wajib diisi.',
+            'cancellation_reason.required' => 'Alasan pembatalan wajib diisi.',
+            'cancellation_reason.max' => 'Alasan pembatalan maksimal 500 karakter.',
+        ]);
+
+        $bookingCode = strtoupper(trim($validated['booking_code']));
+        $reservations = $this->findCustomerReservations($bookingCode);
+
+        if ($reservations->isEmpty()) {
+            return redirect()
+                ->route('booking.reservation')
+                ->withErrors([
+                    'booking_code' => 'Booking tidak ditemukan. Periksa kembali kode booking.',
+                ])
+                ->withInput();
+        }
+
+        $status = $reservations->first()->status;
+
+        if (
+            ! in_array($status, ['pending', 'confirmed'], true) ||
+            $reservations->contains(
+                fn (Booking $booking): bool => $booking->status !== $status
+            )
+        ) {
+            return redirect()
+                ->route('booking.reservation')
+                ->with('reservation_lookup', [
+                    'booking_code' => $bookingCode,
+                ])
+                ->withErrors([
+                    'booking_code' => 'Booking ini tidak dapat dibatalkan karena statusnya sudah berubah atau sudah diproses.',
+                ])
+                ->withInput();
+        }
+
+        $firstReservation = $reservations->first();
+
+        $tenantContext->set($firstReservation->goBarberShop);
+
+        try {
+            $updated = DB::transaction(function () use (
+                $bookingCode,
+                $firstReservation,
+                $reservations,
+                $status,
+                $validated
+            ): bool {
+                $group = Booking::query()
+                    ->where('booking_code', $bookingCode)
+                    ->where('customer_id', $firstReservation->customer_id)
+                    ->where('go_barbershop_id', $firstReservation->go_barbershop_id)
+                    ->lockForUpdate()
+                    ->get();
+
+                if (
+                    $group->count() !== $reservations->count() ||
+                    $group->isEmpty() ||
+                    $group->contains(
+                        fn (Booking $booking): bool => $booking->status !== $status
+                    )
+                ) {
+                    return false;
+                }
+
+                foreach ($group as $booking) {
+                    $booking->status = 'cancelled';
+                    $booking->cancellation_reason = trim(
+                        $validated['cancellation_reason']
+                    );
+                    $booking->cancelled_at = now();
+
+                    $booking->save();
+                }
+
+                return true;
+            });
+        } finally {
+            $tenantContext->clear();
+        }
+
+        if (! $updated) {
+            return redirect()
+                ->route('booking.reservation')
+                ->with('reservation_lookup', [
+                    'booking_code' => $bookingCode,
+                ])
+                ->withErrors([
+                    'booking_code' => 'Booking sudah berubah atau sedang diproses. Silakan cek status terbaru.',
+                ])
+                ->withInput();
+        }
+
+        return redirect()
+            ->route('booking.reservation')
+            ->with('reservation_lookup', [
+                'booking_code' => $bookingCode,
+            ])
+            ->with(
+                'success',
+                'Booking berhasil dibatalkan.'
+            );
+    }
+
+    /**
+     * @return EloquentCollection<int, Booking>
+     */
+    private function findCustomerReservations(
+        string $bookingCode
+    ): EloquentCollection {
+        $firstReservation = Booking::withoutGlobalScope('tenant')
+            ->where('booking_code', $bookingCode)
+            ->first();
+
+        if (! $firstReservation) {
+            return new EloquentCollection;
+        }
+
+        return Booking::withoutGlobalScope('tenant')
+            ->with([
+                'customer',
+                'service' => fn (BelongsTo $query) => $query->getQuery()
+                    ->withoutGlobalScope('tenant'),
+                'barber' => fn (BelongsTo $query) => $query->getQuery()
+                    ->withoutGlobalScope('tenant'),
+                'goBarberShop',
+            ])
+            ->where('booking_code', $bookingCode)
+            ->where('customer_id', $firstReservation->customer_id)
+            ->where('go_barbershop_id', $firstReservation->go_barbershop_id)
+            ->orderBy('booking_id')
+            ->get();
+    }
+
+    /**
+     * @param  EloquentCollection<int, Booking>  $reservations
+     */
+    private function canCancelReservations(EloquentCollection $reservations): bool
+    {
+        if ($reservations->isEmpty()) {
+            return false;
+        }
+
+        $status = $reservations->first()->status;
+
+        if (
+            ! in_array($status, ['pending', 'confirmed'], true) ||
+            $reservations->contains(
+                fn (Booking $booking): bool => $booking->status !== $status
+            )
+        ) {
+            return false;
+        }
+
+        return true;
+    }
+
     // LANGKAH 1: PILIH LAYANAN
     public function services($shop)
     {
@@ -252,7 +455,7 @@ class BookingController extends Controller
 
         // Ini masih simulasi, belum terhubung payment gateway.
         $booking['booking_code'] = $booking['booking_code']
-            ?? 'GB-'.strtoupper(bin2hex(random_bytes(4)));
+            ?? 'GB-'.strtoupper(bin2hex(random_bytes(16)));
 
         $booking['payment_status'] = 'simulasi';
         $booking['reservation_status'] = 'menunggu_verifikasi';
@@ -278,6 +481,7 @@ class BookingController extends Controller
                             'booking_date' => $booking['booking_date'],
                             'time_slot' => $booking['booking_time'],
                             'status' => 'pending',
+                            'booking_code' => $booking['booking_code'],
                         ]);
 
                         $bookingIds[] = $customerBooking->booking_id;

@@ -29,7 +29,7 @@
                 <a href="{{ route('shops.explore') }}" class="rounded-full bg-zinc-950 px-4 py-2 text-xs font-bold text-white transition">
                     Jelajah Barbershop
                 </a>
-                <a href="#" class="rounded-full px-3 py-2 text-xs font-medium text-zinc-600 hover:text-zinc-900">
+                <a href="{{ route('booking.reservation') }}" class="rounded-full px-3 py-2 text-xs font-medium text-zinc-600 hover:text-zinc-900">
                     Cek Reservasi
                 </a>
                 <a href="#" class="rounded-full px-3 py-2 text-xs font-medium text-zinc-600 hover:text-zinc-900">
