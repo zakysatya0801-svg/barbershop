@@ -168,7 +168,7 @@
 
         <p class="description">
             Terima kasih telah melakukan reservasi di GoBarber.
-            Tunjukkan QR code berikut sebagai bukti reservasi kamu.
+            Simpan QR code berikut sebagai bukti reservasi. Scan kode ini untuk melihat kode booking saat mengecek atau membatalkan reservasi.
         </p>
 
         @php
@@ -250,6 +250,10 @@
 
         <a href="{{ route('home') }}" class="btn">
             Kembali ke Beranda
+        </a>
+
+        <a href="{{ route('booking.reservation') }}" class="btn">
+            Cek atau Batalkan Reservasi
         </a>
 
     </section>

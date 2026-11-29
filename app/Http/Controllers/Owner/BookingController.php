@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class BookingController extends Controller
@@ -75,5 +76,79 @@ class BookingController extends Controller
             'owner',
             'bookings'
         ));
+    }
+
+    public function complete(
+        Request $request,
+        int $bookingId,
+        TenantContext $tenantContext
+    ): RedirectResponse {
+        $owner = $this->getOwner($request);
+
+        if (! $owner) {
+            return redirect()
+                ->route('client.dashboard')
+                ->with('error', 'Data Owner tidak ditemukan.');
+        }
+
+        $completed = false;
+
+        try {
+            foreach ($owner->goBarberShops as $shop) {
+                $tenantContext->set($shop);
+
+                $reservation = Booking::query()
+                    ->whereKey($bookingId)
+                    ->first();
+
+                if (! $reservation) {
+                    continue;
+                }
+
+                $completed = DB::transaction(function () use (
+                    $bookingId,
+                    $reservation
+                ): bool {
+                    $query = Booking::query();
+
+                    if ($reservation->booking_code !== null) {
+                        $query->where('booking_code', $reservation->booking_code);
+                    } else {
+                        $query->whereKey($bookingId);
+                    }
+
+                    $reservations = $query->lockForUpdate()->get();
+
+                    if ($reservations->isEmpty() || $reservations->contains(
+                        fn (Booking $booking): bool => $booking->status !== 'pending'
+                    )) {
+                        return false;
+                    }
+
+                    foreach ($reservations as $booking) {
+                        $booking->status = 'completed';
+                        $booking->save();
+                    }
+
+                    return true;
+                });
+
+                if ($completed) {
+                    break;
+                }
+            }
+        } finally {
+            $tenantContext->clear();
+        }
+
+        if (! $completed) {
+            return redirect()
+                ->route('owner.booking')
+                ->with('error', 'Booking tidak ditemukan atau statusnya bukan Menunggu Verifikasi.');
+        }
+
+        return redirect()
+            ->route('owner.booking')
+            ->with('success', 'Booking berhasil ditandai selesai.');
     }
 }

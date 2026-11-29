@@ -251,8 +251,9 @@
                 <a href="{{ route('shops.explore') }}"
                     class="{{ request()->routeIs('shops.*') ? 'active' : '' }}">Jelajah Barbershop</a>
 
+                <a href="{{ route('booking.reservation') }}">Cek Reservasi</a>
+
                 @unless (request()->routeIs('shops.explore', 'shops.show'))
-                    <a href="{{ route('login') }}">Cek Reservasi</a>
                     <a href="{{ route('login') }}">Bantuan</a>
                     @guest
                         <a href="{{ route('login') }}">Dashboard</a>

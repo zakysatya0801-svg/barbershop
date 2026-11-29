@@ -3,10 +3,13 @@
 namespace Tests\Feature\Http\Controllers;
 
 use App\Models\Barber;
+use App\Models\Booking;
+use App\Models\Customer;
 use App\Models\GoBarberShop;
 use App\Models\Service;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Feature\Policies\Concerns\CreatesBarbershopPolicyData;
 use Tests\TestCase;
 
@@ -44,6 +47,11 @@ class BookingControllerTest extends TestCase
 
         $response->assertRedirectToRoute('booking.success', $shop);
 
+        $bookingCode = DB::table('bookings')
+            ->value('booking_code');
+
+        $this->assertNotEmpty($bookingCode);
+
         $this->post(route('booking.payment.confirm', $shop), [
             'customer_name' => 'Nabila Customer',
             'customer_phone' => '08123456789',
@@ -63,6 +71,7 @@ class BookingControllerTest extends TestCase
             'booking_date' => '2026-11-28 00:00:00',
             'time_slot' => '10:30',
             'status' => 'pending',
+            'booking_code' => $bookingCode,
         ]);
 
         $this->assertDatabaseHas('bookings', [
@@ -72,6 +81,7 @@ class BookingControllerTest extends TestCase
             'booking_date' => '2026-11-28 00:00:00',
             'time_slot' => '10:30',
             'status' => 'pending',
+            'booking_code' => $bookingCode,
         ]);
 
         $this->get(route('owner.booking'))
@@ -79,7 +89,8 @@ class BookingControllerTest extends TestCase
             ->assertSee('Nabila Customer')
             ->assertSee('08123456789')
             ->assertSee('Classic Haircut')
-            ->assertSee('Beard Trim');
+            ->assertSee('Beard Trim')
+            ->assertSee($bookingCode);
     }
 
     public function test_payment_page_requests_customer_contact_details(): void
@@ -128,6 +139,261 @@ class BookingControllerTest extends TestCase
         $this->assertDatabaseCount('bookings', 0);
     }
 
+    public function test_customer_can_find_and_cancel_all_services_in_a_pending_booking(): void
+    {
+        $owner = $this->createUserWithRole('owner');
+        $shop = $this->createOwnedBarbershop($owner);
+        $services = [
+            $this->createService($shop, 'Classic Haircut'),
+            $this->createService($shop, 'Beard Trim'),
+        ];
+        $barber = $this->createBarber($shop);
+        $bookingCode = 'GB-PENDING123';
+        $bookingDate = now('Asia/Jakarta')->addDays(2)->toDateString();
+
+        $this->createReservationGroup(
+            $shop,
+            $services,
+            $barber,
+            'Nabila Customer',
+            '08123456789',
+            $bookingCode,
+            'pending',
+            $bookingDate
+        );
+
+        $this->post(route('booking.reservation.lookup'), [
+            'booking_code' => strtolower($bookingCode),
+        ])->assertRedirectToRoute('booking.reservation');
+
+        $this->get(route('booking.reservation'))
+            ->assertOk()
+            ->assertSee($bookingCode)
+            ->assertSee('Classic Haircut')
+            ->assertSee('Beard Trim')
+            ->assertSee('name="cancellation_reason"', false)
+            ->assertDontSee('name="customer_phone"', false);
+
+        $this->post(route('booking.reservation.cancel'), [
+            'booking_code' => $bookingCode,
+            'cancellation_reason' => 'Jadwal saya berubah',
+        ])->assertRedirectToRoute('booking.reservation')
+            ->assertSessionHas('success', 'Booking berhasil dibatalkan.');
+
+        $this->assertDatabaseCount('bookings', 2);
+        $this->assertDatabaseHas('bookings', [
+            'booking_code' => $bookingCode,
+            'status' => 'cancelled',
+            'cancellation_reason' => 'Jadwal saya berubah',
+        ]);
+        $this->assertDatabaseMissing('bookings', [
+            'booking_code' => $bookingCode,
+            'status' => 'pending',
+        ]);
+
+        $this->get(route('booking.reservation'))
+            ->assertOk()
+            ->assertSee('Booking berhasil dibatalkan.')
+            ->assertSee('Dibatalkan');
+    }
+
+    public function test_customer_can_cancel_a_confirmed_booking_without_owner_approval(): void
+    {
+        $owner = $this->createUserWithRole('owner');
+        $shop = $this->createOwnedBarbershop($owner);
+        $service = $this->createService($shop, 'Classic Haircut');
+        $secondService = $this->createService($shop, 'Beard Trim');
+        $barber = $this->createBarber($shop);
+        $bookingDate = now('Asia/Jakarta')->addDays(2)->toDateString();
+        $bookingCode = 'GB-CONFIRMED1';
+        $this->createReservationGroup(
+            $shop,
+            [$service, $secondService],
+            $barber,
+            'Customer Confirmed',
+            '081111111111',
+            $bookingCode,
+            'confirmed',
+            $bookingDate
+        );
+
+        $this->post(route('booking.reservation.cancel'), [
+            'booking_code' => $bookingCode,
+            'cancellation_reason' => 'Tidak jadi datang',
+        ])->assertRedirectToRoute('booking.reservation')
+            ->assertSessionHas('success', 'Booking berhasil dibatalkan.');
+
+        $this->assertDatabaseHas('bookings', [
+            'booking_code' => $bookingCode,
+            'status' => 'cancelled',
+            'cancellation_reason' => 'Tidak jadi datang',
+        ]);
+        $this->assertDatabaseCount('bookings', 2);
+    }
+
+    public function test_owner_can_mark_all_services_in_a_pending_booking_as_completed(): void
+    {
+        $owner = $this->createUserWithRole('owner');
+        $otherOwner = $this->createUserWithRole('owner');
+        $this->createOwnedBarbershop($otherOwner);
+        $shop = $this->createOwnedBarbershop($owner);
+        $service = $this->createService($shop, 'Classic Haircut');
+        $secondService = $this->createService($shop, 'Beard Trim');
+        $barber = $this->createBarber($shop);
+        $bookingCode = 'GB-COMPLETE123';
+
+        $this->createReservationGroup(
+            $shop,
+            [$service, $secondService],
+            $barber,
+            'Customer Complete',
+            '082222222222',
+            $bookingCode,
+            'pending',
+            now('Asia/Jakarta')->addDays(2)->toDateString()
+        );
+
+        $bookingId = (int) DB::table('bookings')
+            ->where('booking_code', $bookingCode)
+            ->value('booking_id');
+
+        $this->actingAs($otherOwner)->post(
+            route('owner.booking.complete', $bookingId)
+        )->assertRedirectToRoute('owner.booking')
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('bookings', [
+            'booking_code' => $bookingCode,
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($owner)->get(route('owner.booking'))
+            ->assertOk()
+            ->assertSee('Tandai Selesai');
+
+        $this->post(route('owner.booking.complete', $bookingId))
+            ->assertRedirectToRoute('owner.booking')
+            ->assertSessionHas('success', 'Booking berhasil ditandai selesai.');
+
+        $this->assertDatabaseHas('bookings', [
+            'booking_code' => $bookingCode,
+            'status' => 'completed',
+        ]);
+        $this->assertDatabaseMissing('bookings', [
+            'booking_code' => $bookingCode,
+            'status' => 'pending',
+        ]);
+
+        $this->post(route('booking.reservation.cancel'), [
+            'booking_code' => $bookingCode,
+            'cancellation_reason' => 'Tidak jadi datang',
+        ])->assertRedirectToRoute('booking.reservation')
+            ->assertSessionHasErrors('booking_code');
+    }
+
+    public function test_customer_cannot_find_a_booking_with_an_unknown_code(): void
+    {
+        $owner = $this->createUserWithRole('owner');
+        $shop = $this->createOwnedBarbershop($owner);
+        $service = $this->createService($shop, 'Private Haircut');
+        $barber = $this->createBarber($shop);
+        $bookingCode = 'GB-PRIVATE123';
+
+        $this->createReservationGroup(
+            $shop,
+            [$service],
+            $barber,
+            'Private Customer',
+            '083333333333',
+            $bookingCode,
+            'pending',
+            now('Asia/Jakarta')->addDays(2)->toDateString()
+        );
+
+        $this->post(route('booking.reservation.lookup'), [
+            'booking_code' => 'GB-UNKNOWN123',
+        ])->assertRedirectToRoute('booking.reservation');
+
+        $this->get(route('booking.reservation'))
+            ->assertOk()
+            ->assertSee('Reservasi tidak ditemukan.')
+            ->assertDontSee($bookingCode)
+            ->assertDontSee('Private Customer')
+            ->assertDontSee('Private Haircut');
+    }
+
+    public function test_customer_can_cancel_a_pending_booking_even_after_its_schedule(): void
+    {
+        $owner = $this->createUserWithRole('owner');
+        $shop = $this->createOwnedBarbershop($owner);
+        $service = $this->createService($shop, 'Past Schedule Haircut');
+        $barber = $this->createBarber($shop);
+        $bookingCode = 'GB-PAST12345';
+
+        $this->createReservationGroup(
+            $shop,
+            [$service],
+            $barber,
+            'Past Schedule Customer',
+            '084444444444',
+            $bookingCode,
+            'pending',
+            now('Asia/Jakarta')->subDays(2)->toDateString()
+        );
+
+        $this->post(route('booking.reservation.lookup'), [
+            'booking_code' => $bookingCode,
+        ])->assertRedirectToRoute('booking.reservation');
+
+        $this->get(route('booking.reservation'))
+            ->assertOk()
+            ->assertSee('name="cancellation_reason"', false);
+
+        $this->post(route('booking.reservation.cancel'), [
+            'booking_code' => $bookingCode,
+            'cancellation_reason' => 'Saya terlambat',
+        ])->assertRedirectToRoute('booking.reservation')
+            ->assertSessionHas('success', 'Booking berhasil dibatalkan.');
+
+        $this->assertDatabaseHas('bookings', [
+            'booking_code' => $bookingCode,
+            'status' => 'cancelled',
+        ]);
+    }
+
+    public function test_owner_can_complete_a_legacy_booking_without_a_booking_code(): void
+    {
+        $owner = $this->createUserWithRole('owner');
+        $shop = $this->createOwnedBarbershop($owner);
+        $service = $this->createService($shop, 'Legacy Haircut');
+        $barber = $this->createBarber($shop);
+
+        $this->createReservationGroup(
+            $shop,
+            [$service],
+            $barber,
+            'Legacy Customer',
+            '085555555555',
+            null,
+            'pending',
+            now('Asia/Jakarta')->addDays(1)->toDateString()
+        );
+
+        $bookingId = (int) DB::table('bookings')
+            ->whereNull('booking_code')
+            ->value('booking_id');
+
+        $this->actingAs($owner)->post(
+            route('owner.booking.complete', $bookingId)
+        )->assertRedirectToRoute('owner.booking')
+            ->assertSessionHas('success', 'Booking berhasil ditandai selesai.');
+
+        $this->assertDatabaseHas('bookings', [
+            'booking_id' => $bookingId,
+            'status' => 'completed',
+        ]);
+    }
+
     private function createService(GoBarberShop $shop, string $serviceName): Service
     {
         $tenantContext = app(TenantContext::class);
@@ -155,6 +421,43 @@ class BookingControllerTest extends TestCase
                 'barber_name' => 'Andi',
                 'specialty' => 'Classic Haircut',
             ]);
+        } finally {
+            $tenantContext->clear();
+        }
+    }
+
+    /**
+     * @param  array<int, Service>  $services
+     */
+    private function createReservationGroup(
+        GoBarberShop $shop,
+        array $services,
+        Barber $barber,
+        string $customerName,
+        string $customerPhone,
+        ?string $bookingCode,
+        string $status,
+        string $bookingDate
+    ): void {
+        $customer = Customer::query()->create([
+            'name' => $customerName,
+            'phone' => $customerPhone,
+        ]);
+        $tenantContext = app(TenantContext::class);
+        $tenantContext->set($shop);
+
+        try {
+            foreach ($services as $service) {
+                Booking::query()->create([
+                    'customer_id' => $customer->customer_id,
+                    'service_id' => $service->service_id,
+                    'barber_id' => $barber->barber_id,
+                    'booking_date' => $bookingDate,
+                    'time_slot' => '10:30',
+                    'status' => $status,
+                    'booking_code' => $bookingCode,
+                ]);
+            }
         } finally {
             $tenantContext->clear();
         }

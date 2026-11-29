@@ -26,6 +26,9 @@ class Booking extends Model
         'booking_date',
         'time_slot',
         'status',
+        'booking_code',
+        'cancellation_reason',
+        'cancelled_at',
     ];
 
     protected static function booted(): void
@@ -104,6 +107,7 @@ class Booking extends Model
     {
         return [
             'booking_date' => 'date',
+            'cancelled_at' => 'datetime',
         ];
     }
 

@@ -101,6 +101,18 @@ Route::post('/booking/{shop}/pembayaran/gagal', [BookingController::class, 'paym
 Route::get('/booking/{shop}/berhasil', [BookingController::class, 'success'])
     ->name('booking.success');
 
+// Cek reservasi dan pembatalan booking
+Route::get('/cek-reservasi', [BookingController::class, 'reservationLookup'])
+    ->name('booking.reservation');
+
+Route::post('/cek-reservasi', [BookingController::class, 'lookupReservation'])
+    ->middleware('throttle:10,1')
+    ->name('booking.reservation.lookup');
+
+Route::post('/cek-reservasi/batalkan', [BookingController::class, 'cancelReservation'])
+    ->middleware('throttle:10,1')
+    ->name('booking.reservation.cancel');
+
 // Halaman booking gagal
 Route::get('/booking/{shop}/gagal', [BookingController::class, 'failed'])
     ->name('booking.failed');
@@ -183,6 +195,11 @@ Route::middleware(['auth', EnsureClientOwner::class])
         // Booking owner
         Route::get('/booking', [OwnerBookingController::class, 'index'])
             ->name('booking');
+
+        Route::post('/booking/{bookingId}/complete', [
+            OwnerBookingController::class,
+            'complete',
+        ])->name('booking.complete');
 
         // Profil owner
         Route::get('/profil', [ProfileController::class, 'edit'])
