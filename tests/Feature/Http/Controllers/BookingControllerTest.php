@@ -115,6 +115,125 @@ class BookingControllerTest extends TestCase
             ->assertSee('name="customer_phone"', false);
     }
 
+    public function test_schedule_selection_rejects_an_already_booked_barber_slot(): void
+    {
+        $owner = $this->createUserWithRole('owner');
+        $shop = $this->createOwnedBarbershop($owner);
+        $service = $this->createService($shop, 'Classic Haircut');
+        $barber = $this->createBarber($shop);
+        $bookingDate = now('Asia/Jakarta')->addDays(2)->toDateString();
+
+        $this->createReservationGroup(
+            $shop,
+            [$service],
+            $barber,
+            'Existing Customer',
+            '081111111111',
+            'GB-EXISTING123',
+            'pending',
+            $bookingDate
+        );
+
+        $this->withSession([
+            'booking' => [
+                'shop_id' => $shop->go_barbershop_id,
+                'service_ids' => [$service->service_id],
+            ],
+        ])->post(route('booking.schedule.store', $shop), [
+            'barber_id' => $barber->barber_id,
+            'booking_date' => $bookingDate,
+            'booking_time' => '10:30',
+        ])->assertSessionHasErrors([
+            'booking_time' => 'Jadwal ini sudah dipesan. Silakan pilih tanggal atau jam lain.',
+        ]);
+    }
+
+    public function test_payment_confirmation_rechecks_the_slot_before_creating_a_booking(): void
+    {
+        $owner = $this->createUserWithRole('owner');
+        $shop = $this->createOwnedBarbershop($owner);
+        $service = $this->createService($shop, 'Classic Haircut');
+        $barber = $this->createBarber($shop);
+        $bookingDate = now('Asia/Jakarta')->addDays(2)->toDateString();
+
+        $this->createReservationGroup(
+            $shop,
+            [$service],
+            $barber,
+            'Existing Customer',
+            '081111111111',
+            'GB-EXISTING123',
+            'pending',
+            $bookingDate
+        );
+
+        $this->withSession([
+            'booking' => [
+                'shop_id' => $shop->go_barbershop_id,
+                'service_ids' => [$service->service_id],
+                'barber_id' => $barber->barber_id,
+                'booking_date' => $bookingDate,
+                'booking_time' => '10:30',
+            ],
+        ])->post(route('booking.payment.confirm', $shop), [
+            'customer_name' => 'Another Customer',
+            'customer_phone' => '082222222222',
+        ])->assertRedirectToRoute('booking.schedule', $shop)
+            ->assertSessionHasErrors([
+                'booking_time' => 'Jadwal ini sudah dipesan. Silakan pilih tanggal atau jam lain.',
+            ]);
+
+        $this->assertDatabaseCount('bookings', 1);
+        $this->assertDatabaseMissing('customers', [
+            'name' => 'Another Customer',
+            'phone' => '082222222222',
+        ]);
+    }
+
+    public function test_cancelled_booking_does_not_block_its_barber_slot(): void
+    {
+        $owner = $this->createUserWithRole('owner');
+        $shop = $this->createOwnedBarbershop($owner);
+        $service = $this->createService($shop, 'Classic Haircut');
+        $barber = $this->createBarber($shop);
+        $bookingDate = now('Asia/Jakarta')->addDays(2)->toDateString();
+
+        $this->createReservationGroup(
+            $shop,
+            [$service],
+            $barber,
+            'Cancelled Customer',
+            '081111111111',
+            'GB-CANCELLED12',
+            'cancelled',
+            $bookingDate
+        );
+
+        $this->withSession([
+            'booking' => [
+                'shop_id' => $shop->go_barbershop_id,
+                'service_ids' => [$service->service_id],
+                'barber_id' => $barber->barber_id,
+                'booking_date' => $bookingDate,
+                'booking_time' => '10:30',
+            ],
+        ])->post(route('booking.payment.confirm', $shop), [
+            'customer_name' => 'New Customer',
+            'customer_phone' => '082222222222',
+        ])->assertRedirectToRoute('booking.success', $shop);
+
+        $this->assertDatabaseCount('bookings', 2);
+        $this->assertDatabaseHas('bookings', [
+            'customer_id' => DB::table('customers')
+                ->where('phone', '082222222222')
+                ->value('customer_id'),
+            'barber_id' => $barber->barber_id,
+            'booking_date' => $bookingDate.' 00:00:00',
+            'time_slot' => '10:30',
+            'status' => 'pending',
+        ]);
+    }
+
     public function test_booking_without_customer_contact_is_rejected_without_writing_records(): void
     {
         $owner = $this->createUserWithRole('owner');
