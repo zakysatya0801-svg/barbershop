@@ -11,6 +11,7 @@ class ShopDetailController extends Controller
     {
         $barbershop = GoBarberShop::with([
             'location',
+            'owner.subscriptions' => fn ($query) => $query->activeAt(now()),
 
             // Mengambil layanan milik barbershop ini.
             'services' => function ($query) {
@@ -28,12 +29,10 @@ class ShopDetailController extends Controller
             },
         ])
             ->withAvg([
-                'reviews' => fn (Builder $query) =>
-                    $query->withoutGlobalScope('tenant'),
+                'reviews' => fn (Builder $query) => $query->withoutGlobalScope('tenant'),
             ], 'rating')
             ->withCount([
-                'reviews' => fn (Builder $query) =>
-                    $query->withoutGlobalScope('tenant'),
+                'reviews' => fn (Builder $query) => $query->withoutGlobalScope('tenant'),
             ])
             ->where('go_barbershop_id', $shop)
             ->firstOrFail();

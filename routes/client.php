@@ -37,6 +37,10 @@ Route::get('/client/dashboard', function () {
             'owner' => $owner,
             'barbershops' => $barbershops,
             'totalBarbershops' => $barbershops->count(),
+            'activeSubscription' => $owner->subscriptions()
+                ->activeAt(now())
+                ->latest('ends_at')
+                ->first(),
         ]
     );
 })
@@ -44,6 +48,7 @@ Route::get('/client/dashboard', function () {
     ->middleware([
         'auth',
         EnsureClientOwner::class,
+        'active.owner',
     ])
     ->name('client.dashboard');
 
@@ -63,6 +68,6 @@ Route::get(
     }
 )
     // Memeriksa login dan kepemilikan barbershop.
-    ->middleware(['auth', 'tenant'])
+    ->middleware(['auth', EnsureClientOwner::class, 'active.owner', 'tenant'])
     ->whereNumber('barbershop')
     ->name('client.barbershops.dashboard');

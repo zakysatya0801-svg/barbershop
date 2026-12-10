@@ -42,4 +42,13 @@ class Owner extends Model
             'owner_id'
         );
     }
+
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(
+            OwnerSubscription::class,
+            'owner_id',
+            'owner_id'
+        );
+    }
 }

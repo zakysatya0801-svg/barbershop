@@ -45,6 +45,10 @@ class OwnerDashboardController extends Controller
             'owner' => $owner,
             'barbershops' => $barbershops,
             'totalBarbershops' => $barbershops->count(),
+            'activeSubscription' => $owner->subscriptions()
+                ->activeAt(now())
+                ->latest('ends_at')
+                ->first(),
         ]);
     }
 }

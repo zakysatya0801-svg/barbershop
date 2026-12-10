@@ -14,6 +14,7 @@ class ShopExploreController extends Controller
         // Mengambil data barbershop beserta lokasi dan layanan.
         $query = GoBarberShop::with([
             'location',
+            'owner.subscriptions' => fn ($query) => $query->activeAt(now()),
             'services' => fn ($query) => $query->withoutGlobalScope('tenant'),
         ])
             ->withAvg([

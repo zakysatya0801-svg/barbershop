@@ -14,6 +14,18 @@
         </div>
     @endif
 
+    <div class="card mb-4">
+        <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <h4 class="mb-1">Langganan Owner</h4>
+                <p class="mb-0">Kelola pembayaran bulanan owner melalui QRIS.</p>
+            </div>
+            <a href="{{ route('admin.subscriptions.index') }}" class="btn btn-primary">
+                Kelola Langganan
+            </a>
+        </div>
+    </div>
+
     @if ($errors->has('expires_at'))
         <div class="alert alert-danger" role="alert">
             {{ $errors->first('expires_at') }}

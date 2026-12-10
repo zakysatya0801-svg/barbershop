@@ -1,6 +1,8 @@
 
 <?php
 
+use App\Http\Middleware\EnsureActiveOwnerSubscription;
+use App\Http\Middleware\EnsureShopSubscription;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\SetTenantContext;
 use App\Support\Routing\PortalRoutes;
@@ -37,6 +39,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
             'tenant' => SetTenantContext::class,
+            'active.owner' => EnsureActiveOwnerSubscription::class,
+            'active.shop' => EnsureShopSubscription::class,
         ]);
 
     })

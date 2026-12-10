@@ -74,6 +74,15 @@ class GoBarberShop extends Model
         );
     }
 
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(
+            Owner::class,
+            'owner_id',
+            'owner_id'
+        );
+    }
+
     protected function locationLabel(): Attribute
     {
         return Attribute::make(

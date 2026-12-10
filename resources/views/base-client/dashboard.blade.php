@@ -7,6 +7,15 @@
 
 @section('content')
 
+@if ($activeSubscription && $activeSubscription->ends_at->lessThanOrEqualTo(now()->addDays(7)))
+    <div class="alert alert-warning" role="alert">
+        Langganan Anda akan berakhir pada
+        <strong>{{ $activeSubscription->ends_at->format('d-m-Y') }}</strong>.
+        Ingin melanjutkan? <a href="{{ route('owner.subscription') }}">Perpanjang sekarang</a>
+        agar akses owner dan booking tetap aktif.
+    </div>
+@endif
+
 {{-- ================= KARTU RINGKASAN ================= --}}
 <div class="row">
 

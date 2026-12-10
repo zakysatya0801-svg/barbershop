@@ -29,10 +29,17 @@ final class ScheduleCommissionRequest extends FormRequest
             'commission_rate' => [
                 'required',
                 'numeric',
-                'between:0,100',
+                'between:0,0',
                 'decimal:0,2',
             ],
             'effective_at' => ['required', 'date', 'after:now'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'commission_rate.between' => 'GoBarber tidak memotong pendapatan booking; tarif komisi harus 0%.',
         ];
     }
 }
