@@ -12,7 +12,7 @@ class AdminCommissionControllerTest extends TestCase
     use CreatesCommissionData;
     use RefreshDatabase;
 
-    public function test_admin_can_schedule_a_commission_rate_without_a_blade_page(): void
+    public function test_admin_can_schedule_zero_commission_without_a_blade_page(): void
     {
         $this->travelTo('2026-10-25 20:00:00');
         $admin = $this->createUserWithRole('admin');
@@ -21,18 +21,18 @@ class AdminCommissionControllerTest extends TestCase
         $response = $this->actingAs($admin)->postJson(
             route('admin.barbershops.commission-schemes.store', $goBarberShop),
             [
-                'commission_rate' => '12.50',
+                'commission_rate' => '0.00',
                 'effective_at' => '2026-10-27 10:00:00',
             ]
         );
 
         $response->assertCreated()
             ->assertJsonPath('data.go_barbershop_id', $goBarberShop->go_barbershop_id)
-            ->assertJsonPath('data.commission_rate', '12.50')
+            ->assertJsonPath('data.commission_rate', '0.00')
             ->assertJsonPath('data.valid_to', null);
         $this->assertDatabaseHas('commission_schemes', [
             'go_barbershop_id' => $goBarberShop->go_barbershop_id,
-            'commission_rate' => 12.5,
+            'commission_rate' => 0,
             'valid_to' => null,
         ]);
     }
@@ -57,7 +57,7 @@ class AdminCommissionControllerTest extends TestCase
         $this->assertDatabaseCount('commission_schemes', 0);
     }
 
-    public function test_invalid_rate_or_past_effective_time_is_rejected(): void
+    public function test_nonzero_rate_or_past_effective_time_is_rejected(): void
     {
         $this->travelTo('2026-10-25 20:00:00');
         $admin = $this->createUserWithRole('admin');
@@ -67,12 +67,15 @@ class AdminCommissionControllerTest extends TestCase
             ->postJson(
                 route('admin.barbershops.commission-schemes.store', $goBarberShop),
                 [
-                    'commission_rate' => '100.01',
+                    'commission_rate' => '12.50',
                     'effective_at' => '2026-10-24 10:00:00',
                 ]
             )
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['commission_rate', 'effective_at']);
+            ->assertJsonValidationErrors(['effective_at'])
+            ->assertInvalid([
+                'commission_rate' => 'GoBarber tidak memotong pendapatan booking; tarif komisi harus 0%.',
+            ]);
 
         $this->assertSame(0, CommissionScheme::query()->count());
     }

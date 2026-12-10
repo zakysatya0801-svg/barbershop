@@ -69,6 +69,33 @@ class AuthControllerTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_guest_can_register_an_owner_with_a_phone_number(): void
+    {
+        $response = $this->post(route('register.process'), [
+            'name' => 'Wildan Owner',
+            'email' => 'wildan@example.com',
+            'phone' => '081234567890',
+            'password' => 'secure-password',
+            'password_confirmation' => 'secure-password',
+        ]);
+
+        $response->assertRedirectToRoute('home')
+            ->assertSessionHas(
+                'success',
+                'Akun Owner berhasil dibuat! Silakan klik Masuk / Daftar untuk login.'
+            );
+
+        $this->assertDatabaseHas('owners', [
+            'nama_owners' => 'Wildan Owner',
+            'email' => 'wildan@example.com',
+            'phone' => '081234567890',
+        ]);
+        $this->assertDatabaseHas('users', [
+            'email' => 'wildan@example.com',
+            'role' => 'owner',
+        ]);
+    }
+
     public function test_authenticated_admin_is_redirected_to_admin_dashboard_from_login(): void
     {
         $admin = $this->createUserWithRole('admin');
@@ -386,12 +413,23 @@ class AuthControllerTest extends TestCase
 
     private function createOwnerProfile(User $user): Owner
     {
-        return Owner::create([
+        $owner = Owner::create([
             'admin_id' => $user->admin->admin_id,
             'nama_owners' => 'Owner Test '.$user->user_id,
             'email' => $user->email,
             'phone' => '081234567890',
         ]);
+
+        $owner->subscriptions()->create([
+            'plan' => 'monthly',
+            'amount' => 0,
+            'status' => 'active',
+            'is_transition' => true,
+            'starts_at' => now(),
+            'ends_at' => now()->addDays(30),
+        ]);
+
+        return $owner;
     }
 
     private function createBarbershop(Owner $owner, string $name): GoBarberShop

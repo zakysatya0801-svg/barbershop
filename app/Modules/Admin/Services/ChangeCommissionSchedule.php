@@ -24,8 +24,10 @@ final class ChangeCommissionSchedule
         float $commissionRatePercent,
         CarbonInterface $effectiveAt
     ): CommissionScheme {
-        if (! is_finite($commissionRatePercent) || $commissionRatePercent < 0 || $commissionRatePercent > 100) {
-            throw new InvalidArgumentException('Tarif komisi harus berada di antara 0 dan 100 persen.');
+        if (! is_finite($commissionRatePercent) || $commissionRatePercent !== 0.0) {
+            throw new InvalidArgumentException(
+                'GoBarber tidak memotong pendapatan booking; tarif komisi harus 0 persen.'
+            );
         }
 
         if ($effectiveAt->lessThanOrEqualTo(now())) {

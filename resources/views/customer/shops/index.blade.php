@@ -122,6 +122,7 @@
                 @forelse($shops as $shop)
                     @php
                         $minimumPrice = $shop->services->min('price');
+                        $canBook = $shop->owner?->subscriptions->isNotEmpty() ?? false;
                     @endphp
 
                     <article class="shop-card">
@@ -164,16 +165,20 @@
                                         </a>
                                     @endif
 
-                                    @if(\Illuminate\Support\Facades\Route::has('booking'))
+                                    @if($canBook && \Illuminate\Support\Facades\Route::has('booking'))
                                         <a class="btn"
                                            href="{{ route('booking', $shop->go_barbershop_id) }}">
                                             Booking
                                         </a>
-                                    @else
+                                    @elseif($canBook)
                                         <a class="btn"
                                            href="{{ route('login') }}">
                                             Booking
                                         </a>
+                                    @else
+                                        <span class="btn" aria-disabled="true">
+                                            Booking sementara tidak tersedia
+                                        </span>
                                     @endif
                                 </div>
                             </div>

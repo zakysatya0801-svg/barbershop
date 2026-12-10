@@ -85,6 +85,7 @@
     $availableServices = $barbershop->services->where('is_available', true);
     $minimumPrice = $availableServices->min('price');
     $averageRating = round((float) ($barbershop->reviews_avg_rating ?? 0), 1);
+    $canBook = $barbershop->owner?->subscriptions->isNotEmpty() ?? false;
 @endphp
 
 @section('content')
@@ -137,8 +138,13 @@
 
             <div class="booking-card">
                 <small>SIAP GROOMING?</small>
-                <h2>Pesan Jadwalmu Sekarang</h2>
-                <a href="{{ route('booking', $barbershop->go_barbershop_id) }}" class="btn">Pilih Layanan &amp; Booking</a>
+                @if($canBook)
+                    <h2>Pesan Jadwalmu Sekarang</h2>
+                    <a href="{{ route('booking', $barbershop->go_barbershop_id) }}" class="btn">Pilih Layanan &amp; Booking</a>
+                @else
+                    <h2>Booking sementara tidak tersedia</h2>
+                    <p class="booking-unavailable">Barbershop ini belum dapat menerima booking online saat ini.</p>
+                @endif
             </div>
         </aside>
     </section>
@@ -167,7 +173,11 @@
                             <p>{{ $service->description ?: 'Layanan perawatan profesional dengan hasil rapi dan nyaman.' }}</p>
                             <div class="service-meta">
                                 <span>◷ {{ $service->duration }} menit</span>
-                                <a href="{{ route('booking', $barbershop->go_barbershop_id) }}">Pilih →</a>
+                                @if($canBook)
+                                    <a href="{{ route('booking', $barbershop->go_barbershop_id) }}">Pilih →</a>
+                                @else
+                                    <span>Booking tidak tersedia</span>
+                                @endif
                             </div>
                         </article>
                     @empty

@@ -6,6 +6,7 @@ use App\Models\Admin;
 use App\Models\Barber;
 use App\Models\GoBarberShop;
 use App\Models\Owner;
+use App\Models\OwnerSubscription;
 use App\Models\Service;
 use App\Models\User;
 use App\Support\Tenancy\TenantContext;
@@ -50,7 +51,28 @@ class ShopCatalogTest extends TestCase
         $this->get(route('shops.show', $shop->go_barbershop_id))
             ->assertOk()
             ->assertSee('Potong Rambut')
-            ->assertSee('Barber Test');
+            ->assertSee('Barber Test')
+            ->assertSee(route('booking', $shop->go_barbershop_id), false);
+    }
+
+    public function test_expired_shop_does_not_offer_booking_links_in_catalog_or_detail(): void
+    {
+        $shop = $this->createShopWithCatalog();
+        $shop->owner->subscriptions()->update([
+            'ends_at' => now()->subSecond(),
+        ]);
+        $bookingUrl = route('booking', $shop->go_barbershop_id);
+
+        $this->get(route('shops.explore'))
+            ->assertOk()
+            ->assertSee($shop->barbershop_name)
+            ->assertDontSee($bookingUrl, false)
+            ->assertSee('Booking sementara tidak tersedia');
+
+        $this->get(route('shops.show', $shop->go_barbershop_id))
+            ->assertOk()
+            ->assertDontSee($bookingUrl, false)
+            ->assertSee('Barbershop ini belum dapat menerima booking online saat ini.');
     }
 
     public function test_shop_photo_uses_the_same_url_in_explore_and_detail_pages(): void
@@ -152,6 +174,15 @@ class ShopCatalogTest extends TestCase
             'nama_owners' => 'Owner '.$user->user_id,
             'email' => $user->email,
             'phone' => '081234567890',
+        ]);
+        OwnerSubscription::query()->create([
+            'owner_id' => $owner->owner_id,
+            'plan' => 'monthly',
+            'amount' => 0,
+            'status' => 'active',
+            'is_transition' => true,
+            'starts_at' => now(),
+            'ends_at' => now()->addDays(30),
         ]);
         $shop = GoBarberShop::query()->create([
             'owner_id' => $owner->owner_id,

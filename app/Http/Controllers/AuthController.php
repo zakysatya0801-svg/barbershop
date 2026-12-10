@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Admin;
 use App\Models\Owner;
 use App\Models\User;
+use App\Modules\Payments\Services\ManageOwnerSubscriptions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -42,8 +43,10 @@ class AuthController extends Controller
     /**
      * Registrasi akun Owner.
      */
-    public function register(Request $request): RedirectResponse
-    {
+    public function register(
+        Request $request,
+        ManageOwnerSubscriptions $subscriptions
+    ): RedirectResponse {
         $validated = $request->validate([
             'name' => [
                 'required',
@@ -81,7 +84,7 @@ class AuthController extends Controller
         ]);
 
         // Menyimpan User, Admin, dan Owner sekaligus.
-        DB::transaction(function () use ($validated): void {
+        DB::transaction(function () use ($validated, $subscriptions): void {
 
             // 1. Membuat akun User.
             $user = User::create([
@@ -99,7 +102,7 @@ class AuthController extends Controller
             ]);
 
             // 3. Membuat profil Owner.
-            Owner::create([
+            $owner = Owner::create([
                 'nama_owners' => $validated['name'],
                 'email' => $validated['email'],
 
@@ -107,6 +110,8 @@ class AuthController extends Controller
 
                 'admin_id' => $admin->admin_id,
             ]);
+
+            $subscriptions->startFreeTrial($owner);
         });
 
         // Tidak melakukan login otomatis.
