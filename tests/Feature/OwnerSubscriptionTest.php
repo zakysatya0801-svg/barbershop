@@ -40,6 +40,29 @@ class OwnerSubscriptionTest extends TestCase
         $this->assertSame('2027-01-09 12:00:00', $trial->ends_at->format('Y-m-d H:i:s'));
     }
 
+    public function test_owner_can_find_the_payment_action_while_free_trial_is_active(): void
+    {
+        [$user, $owner] = $this->createOwner();
+        OwnerSubscription::factory()->active()->create([
+            'owner_id' => $owner->owner_id,
+            'amount' => 0,
+            'is_trial' => true,
+        ]);
+        Storage::fake('public');
+        Storage::disk('public')->put(
+            OwnerSubscription::QRIS_IMAGE_PATH,
+            'configured qris image'
+        );
+
+        $this->actingAs($user)
+            ->get(route('owner.subscription'))
+            ->assertOk()
+            ->assertSee('Uji coba gratis 30 hari aktif')
+            ->assertSee('href="#subscription-payment"', false)
+            ->assertSee('Berlangganan Sekarang')
+            ->assertSee('Kirim bukti pembayaran untuk berlangganan');
+    }
+
     public function test_owner_can_submit_qris_proof_for_the_fixed_monthly_price(): void
     {
         [$user, $owner] = $this->createOwner();

@@ -104,6 +104,43 @@ class OwnerSubscriptionControllerTest extends TestCase
         Storage::disk('public')->assertExists('subscriptions/merchant-qris.png');
     }
 
+    public function test_admin_can_upload_a_jpeg_qris_and_owners_can_view_it(): void
+    {
+        $admin = $this->createUserWithRole('admin');
+        [$ownerUser] = $this->createOwner('owner');
+        Storage::fake('public');
+        Storage::disk('public')->put('subscriptions/merchant-qris.png', 'old QRIS');
+
+        $this->actingAs($admin)
+            ->post(route('admin.subscriptions.qris.update'), [
+                'qris_image' => UploadedFile::fake()->image('merchant.jpg'),
+            ])
+            ->assertRedirectToRoute('admin.subscriptions.index')
+            ->assertSessionHas('status');
+
+        Storage::disk('public')->assertExists('subscriptions/merchant-qris.jpg');
+        Storage::disk('public')->assertMissing('subscriptions/merchant-qris.png');
+
+        $this->actingAs($ownerUser)
+            ->get(route('owner.subscription'))
+            ->assertOk()
+            ->assertSee(Storage::disk('public')->url('subscriptions/merchant-qris.jpg'), false);
+    }
+
+    public function test_admin_cannot_upload_a_non_image_qris_file(): void
+    {
+        $admin = $this->createUserWithRole('admin');
+        Storage::fake('public');
+
+        $this->actingAs($admin)
+            ->post(route('admin.subscriptions.qris.update'), [
+                'qris_image' => UploadedFile::fake()->create('merchant.pdf', 100, 'application/pdf'),
+            ])
+            ->assertSessionHasErrors('qris_image');
+
+        Storage::disk('public')->assertDirectoryEmpty('subscriptions');
+    }
+
     public function test_admin_must_provide_a_reason_when_rejecting_payment(): void
     {
         $admin = $this->createUserWithRole('admin');
