@@ -5,17 +5,19 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\OwnerSubscription;
 use App\Modules\Payments\Services\ManageOwnerSubscriptions;
+use App\Modules\Payments\Services\OwnerSubscriptionQrCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
-use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class OwnerSubscriptionController extends Controller
 {
-    public function index(): View
+    public function index(OwnerSubscriptionQrCode $qris): View
     {
+        $qrisImagePath = $qris->imagePath();
+
         return view('pages.admin.subscriptions.index', [
             'pendingSubscriptions' => OwnerSubscription::query()
                 ->with('owner')
@@ -23,8 +25,8 @@ class OwnerSubscriptionController extends Controller
                 ->orderBy('created_at')
                 ->orderBy('owner_subscription_id')
                 ->get(),
-            'qrisImageUrl' => Storage::disk('public')->exists(OwnerSubscription::QRIS_IMAGE_PATH)
-                ? Storage::disk('public')->url(OwnerSubscription::QRIS_IMAGE_PATH)
+            'qrisImageUrl' => $qrisImagePath
+                ? Storage::disk('public')->url($qrisImagePath)
                 : null,
             'monthlyPrice' => OwnerSubscription::MONTHLY_PRICE,
         ]);
@@ -43,31 +45,25 @@ class OwnerSubscriptionController extends Controller
         );
     }
 
-    public function updateQris(Request $request): RedirectResponse
-    {
+    public function updateQris(
+        Request $request,
+        OwnerSubscriptionQrCode $qris
+    ): RedirectResponse {
         $validated = $request->validate([
             'qris_image' => [
                 'required',
                 'image',
-                'mimes:png',
+                'mimes:png,jpg,jpeg',
                 'max:5120',
             ],
         ], [
             'qris_image.required' => 'Gambar QRIS wajib diunggah.',
             'qris_image.image' => 'File QRIS harus berupa gambar.',
-            'qris_image.mimes' => 'Gambar QRIS harus berformat PNG.',
+            'qris_image.mimes' => 'Gambar QRIS harus berformat PNG atau JPEG.',
             'qris_image.max' => 'Ukuran gambar QRIS maksimal 5 MB.',
         ]);
 
-        $storedPath = $validated['qris_image']->storeAs(
-            'subscriptions',
-            basename(OwnerSubscription::QRIS_IMAGE_PATH),
-            'public'
-        );
-
-        if (! is_string($storedPath)) {
-            throw new RuntimeException('Gambar QRIS gagal disimpan.');
-        }
+        $qris->replace($validated['qris_image']);
 
         return redirect()
             ->route('admin.subscriptions.index')

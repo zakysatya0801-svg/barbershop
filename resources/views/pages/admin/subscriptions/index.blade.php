@@ -43,12 +43,12 @@
             >
                 @csrf
                 <div class="mb-3">
-                    <label for="qris-image" class="form-label">Gambar QRIS (PNG, maksimal 5 MB)</label>
+                    <label for="qris-image" class="form-label">Gambar QRIS (PNG atau JPEG, maksimal 5 MB)</label>
                     <input
                         id="qris-image"
                         type="file"
                         name="qris_image"
-                        accept=".png"
+                        accept=".png,.jpg,.jpeg"
                         class="form-control"
                         required
                     >

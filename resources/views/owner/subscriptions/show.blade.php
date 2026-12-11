@@ -10,18 +10,26 @@
             $isExpiringSoon = $activeSubscription->ends_at->lessThanOrEqualTo(now()->addDays(7));
         @endphp
 
-        <div class="alert {{ $isExpiringSoon ? 'alert-warning' : 'alert-success' }}" role="status">
-            @if ($activeSubscription->is_trial)
-                Uji coba gratis 30 hari aktif
-            @elseif ($activeSubscription->is_transition)
-                Masa transisi gratis untuk owner lama aktif
-            @else
-                Langganan Anda aktif
-            @endif
-            sampai <strong>{{ $activeSubscription->ends_at->format('d-m-Y') }}</strong>.
+        <div class="alert {{ $isExpiringSoon ? 'alert-warning' : 'alert-success' }} d-flex flex-wrap justify-content-between align-items-center gap-2" role="status">
+            <div>
+                @if ($activeSubscription->is_trial)
+                    Uji coba gratis 30 hari aktif
+                @elseif ($activeSubscription->is_transition)
+                    Masa transisi gratis untuk owner lama aktif
+                @else
+                    Langganan Anda aktif
+                @endif
+                sampai <strong>{{ $activeSubscription->ends_at->format('d-m-Y') }}</strong>.
 
-            @if ($isExpiringSoon)
-                Pilih perpanjangan sekarang agar akses owner dan booking tidak terhenti.
+                @if ($isExpiringSoon)
+                    Pilih perpanjangan sekarang agar akses owner dan booking tidak terhenti.
+                @endif
+            </div>
+
+            @if (! $pendingSubscription)
+                <a href="#subscription-payment" class="btn btn-primary">
+                    Berlangganan Sekarang
+                </a>
             @endif
         </div>
     @else
@@ -38,7 +46,7 @@
         </div>
     @endif
 
-    <div class="card mb-4">
+    <div id="subscription-payment" class="card mb-4">
         <div class="card-header">
             <h2 class="h5 mb-0">Paket Bulanan</h2>
         </div>
@@ -90,7 +98,7 @@
                     </div>
 
                     <button type="submit" class="btn btn-primary">
-                        Kirim bukti pembayaran
+                        Kirim bukti pembayaran untuk berlangganan
                     </button>
                 </form>
             @endif

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Owner;
 use App\Models\OwnerSubscription;
 use App\Modules\Payments\Services\ManageOwnerSubscriptions;
+use App\Modules\Payments\Services\OwnerSubscriptionQrCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -15,9 +16,10 @@ use Throwable;
 
 class OwnerSubscriptionController extends Controller
 {
-    public function show(Request $request): View
+    public function show(Request $request, OwnerSubscriptionQrCode $qris): View
     {
         $owner = $this->owner($request);
+        $qrisImagePath = $qris->imagePath();
 
         return view('owner.subscriptions.show', [
             'owner' => $owner,
@@ -35,8 +37,8 @@ class OwnerSubscriptionController extends Controller
                 ->latest('owner_subscription_id')
                 ->limit(10)
                 ->get(),
-            'qrisImageUrl' => Storage::disk('public')->exists(OwnerSubscription::QRIS_IMAGE_PATH)
-                ? Storage::disk('public')->url(OwnerSubscription::QRIS_IMAGE_PATH)
+            'qrisImageUrl' => $qrisImagePath
+                ? Storage::disk('public')->url($qrisImagePath)
                 : null,
             'monthlyPrice' => OwnerSubscription::MONTHLY_PRICE,
         ]);
@@ -44,7 +46,8 @@ class OwnerSubscriptionController extends Controller
 
     public function store(
         Request $request,
-        ManageOwnerSubscriptions $manageOwnerSubscriptions
+        ManageOwnerSubscriptions $manageOwnerSubscriptions,
+        OwnerSubscriptionQrCode $qris
     ): RedirectResponse {
         $validated = $request->validate([
             'payment_proof' => [
@@ -60,7 +63,7 @@ class OwnerSubscriptionController extends Controller
             'payment_proof.max' => 'Ukuran bukti pembayaran maksimal 5 MB.',
         ]);
 
-        if (! Storage::disk('public')->exists(OwnerSubscription::QRIS_IMAGE_PATH)) {
+        if (! $qris->imagePath()) {
             return back()
                 ->withErrors([
                     'payment_proof' => 'QRIS GoBarber belum tersedia. Silakan hubungi admin.',
