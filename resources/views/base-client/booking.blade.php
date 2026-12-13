@@ -19,6 +19,16 @@
         </div>
     @endif
 
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert">
+            <ul class="mb-0">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <div class="card">
         <div class="card-header">
             <h3 class="card-title">Daftar Booking Customer</h3>
@@ -46,6 +56,7 @@
                                 <th>Tanggal</th>
                                 <th>Jam</th>
                                 <th>Status</th>
+                                <th>Aksi</th>
                             </tr>
                         </thead>
 
@@ -102,20 +113,12 @@
                                                 default => 'secondary',
                                             };
                                             $statusLabel = match ($booking->status) {
-                                                'pending' => 'Menunggu Verifikasi',
+                                                'pending' => 'Menunggu',
                                                 'confirmed' => 'Dikonfirmasi',
                                                 'completed' => 'Selesai',
                                                 'cancelled' => 'Dibatalkan',
                                                 default => ucfirst($booking->status),
                                             };
-                                            $bookingKey = $booking->booking_code
-                                                ?: 'legacy-booking-'.$booking->booking_id;
-                                            $showCompletionAction = $booking->status === 'pending'
-                                                && ! in_array($bookingKey, $handledBookingKeys, true);
-
-                                            if ($showCompletionAction) {
-                                                $handledBookingKeys[] = $bookingKey;
-                                            }
                                         @endphp
 
                                         <span class="badge bg-{{ $statusClass }}">
@@ -138,6 +141,49 @@
                                                 </button>
                                             </form>
                                         @endif
+                                    </td>
+
+                                    <td class="text-nowrap">
+                                        @forelse ($booking->availableStatusTransitions() as $nextStatus)
+                                            @php
+                                                $actionLabel = match ($nextStatus) {
+                                                    'confirmed' => 'Konfirmasi',
+                                                    'completed' => 'Selesaikan',
+                                                    'cancelled' => 'Batalkan',
+                                                };
+                                                $actionClass = match ($nextStatus) {
+                                                    'confirmed' => 'btn-success',
+                                                    'completed' => 'btn-primary',
+                                                    'cancelled' => 'btn-danger',
+                                                };
+                                            @endphp
+
+                                            <form
+                                                action="{{ route('owner.booking.status.update', $booking->booking_id) }}"
+                                                method="POST"
+                                                class="d-inline-block me-1"
+                                                @if ($nextStatus === 'cancelled')
+                                                    onsubmit="return confirm('Yakin ingin membatalkan reservasi ini?')"
+                                                @endif
+                                            >
+                                                @csrf
+                                                @method('PATCH')
+                                                <input
+                                                    type="hidden"
+                                                    name="status"
+                                                    value="{{ $nextStatus }}"
+                                                >
+                                                <button
+                                                    type="submit"
+                                                    class="btn btn-sm {{ $actionClass }}"
+                                                    aria-label="Ubah status booking {{ $booking->booking_id }} menjadi {{ $nextStatus }}"
+                                                >
+                                                    {{ $actionLabel }}
+                                                </button>
+                                            </form>
+                                        @empty
+                                            <span class="text-muted">Tidak ada aksi</span>
+                                        @endforelse
                                     </td>
                                 </tr>
                             @endforeach

@@ -1,7 +1,6 @@
 <?php
 
-use App\Http\Middleware\EnsureActiveOwnerSubscription;
-use App\Http\Middleware\EnsureShopSubscription;
+use App\Http\Middleware\AssignTestingRequestId;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\SetTenantContext;
 use App\Support\Routing\PortalRoutes;
@@ -14,6 +13,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         // Mendaftarkan route web utama.
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
 
         // Mendaftarkan perintah Artisan.
         commands: __DIR__.'/../routes/console.php',
@@ -33,6 +33,8 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+
+        $middleware->prepend(AssignTestingRequestId::class);
 
         // Alias middleware untuk pemeriksaan role pengguna.
         $middleware->alias([

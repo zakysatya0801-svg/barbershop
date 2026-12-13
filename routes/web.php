@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BarbershopQrScanController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\Owner\BarberController;
+use App\Http\Controllers\Owner\BarberScheduleController;
 use App\Http\Controllers\Owner\BarbershopController;
 use App\Http\Controllers\Owner\BookingController as OwnerBookingController;
 use App\Http\Controllers\Owner\OwnerSubscriptionController;
@@ -199,6 +200,43 @@ Route::middleware(['auth', EnsureClientOwner::class, 'active.owner'])
         Route::delete('/barber/{barber}', [BarberController::class, 'destroy'])
             ->name('barber.destroy');
 
+        // Jadwal barber
+        Route::get('/barber/{barber}/schedules', [
+            BarberScheduleController::class,
+            'index',
+        ])->whereNumber('barber')
+            ->name('barber.schedules.index');
+
+        Route::get('/barber/{barber}/schedules/create', [
+            BarberScheduleController::class,
+            'create',
+        ])->whereNumber('barber')
+            ->name('barber.schedules.create');
+
+        Route::post('/barber/{barber}/schedules', [
+            BarberScheduleController::class,
+            'store',
+        ])->whereNumber('barber')
+            ->name('barber.schedules.store');
+
+        Route::get('/barber/{barber}/schedules/{schedule}/edit', [
+            BarberScheduleController::class,
+            'edit',
+        ])->whereNumber(['barber', 'schedule'])
+            ->name('barber.schedules.edit');
+
+        Route::put('/barber/{barber}/schedules/{schedule}', [
+            BarberScheduleController::class,
+            'update',
+        ])->whereNumber(['barber', 'schedule'])
+            ->name('barber.schedules.update');
+
+        Route::delete('/barber/{barber}/schedules/{schedule}', [
+            BarberScheduleController::class,
+            'destroy',
+        ])->whereNumber(['barber', 'schedule'])
+            ->name('barber.schedules.destroy');
+
         // Service
         Route::get('/service', [ServiceController::class, 'index'])
             ->name('service');
@@ -216,10 +254,11 @@ Route::middleware(['auth', EnsureClientOwner::class, 'active.owner'])
         Route::get('/booking', [OwnerBookingController::class, 'index'])
             ->name('booking');
 
-        Route::post('/booking/{bookingId}/complete', [
+        Route::patch('/booking/{bookingId}/status', [
             OwnerBookingController::class,
-            'complete',
-        ])->name('booking.complete');
+            'updateStatus',
+        ])->whereNumber('bookingId')
+            ->name('booking.status.update');
 
         // Profil owner
         Route::get('/profil', [ProfileController::class, 'edit'])

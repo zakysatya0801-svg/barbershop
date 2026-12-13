@@ -52,4 +52,16 @@ class Barber extends Model
     {
         return 'goBarbershop';
     }
+
+    /**
+     * Relasi barber dengan jadwal kerja.
+     */
+    public function schedules(): HasMany
+    {
+        return $this->hasMany(
+            BarberSchedule::class,
+            'barber_id',
+            'barber_id'
+        );
+    }
 }

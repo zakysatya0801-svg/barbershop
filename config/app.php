@@ -54,6 +54,8 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    'e2e_owner_password' => env('E2E_OWNER_PASSWORD'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone
