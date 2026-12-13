@@ -193,15 +193,19 @@
                 <strong>{{ $barbershop->barbershop_name }}</strong>
             </div>
 
-            <div class="row">
-                <span>Nama pelanggan</span>
-                <strong>{{ $booking['customer_name'] }}</strong>
-            </div>
+            @if (! empty($booking['customer_name']))
+                <div class="row">
+                    <span>Nama pelanggan</span>
+                    <strong>{{ $booking['customer_name'] }}</strong>
+                </div>
+            @endif
 
-            <div class="row">
-                <span>WhatsApp</span>
-                <strong>{{ $booking['customer_whatsapp'] }}</strong>
-            </div>
+            @if (! empty($booking['customer_whatsapp']))
+                <div class="row">
+                    <span>WhatsApp</span>
+                    <strong>{{ $booking['customer_whatsapp'] }}</strong>
+                </div>
+            @endif
 
             <div class="row">
                 <span>Barber</span>

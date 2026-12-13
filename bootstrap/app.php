@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Middleware\AssignTestingRequestId;
+use App\Http\Middleware\EnsureActiveOwnerSubscription;
+use App\Http\Middleware\EnsureShopSubscription;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\SetTenantContext;
 use App\Support\Routing\PortalRoutes;

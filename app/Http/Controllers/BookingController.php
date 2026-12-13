@@ -3,9 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\BookingSlotConflictException;
+use App\Models\Booking;
 use App\Models\GoBarberShop;
 use App\Modules\Catalog\Services\PublicCatalogQuery;
 use App\Modules\Ordering\Services\BookingAvailabilityService;
+use App\Support\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -311,8 +315,7 @@ class BookingController extends Controller
         Request $request,
         BookingAvailabilityService $bookingAvailability,
         $shop
-    )
-    {
+    ) {
         $barbershop = GoBarberShop::where('go_barbershop_id', $shop)
             ->firstOrFail();
 
@@ -456,6 +459,9 @@ class BookingController extends Controller
                 'max:30',
                 'regex:/^\+?[0-9()\s.-]+$/',
             ],
+        ], [
+            'customer_name.required' => 'Nama customer wajib diisi.',
+            'customer_whatsapp.required' => 'Nomor WhatsApp customer wajib diisi.',
         ]);
 
         $booking['customer_name'] = $validated['customer_name'];
@@ -472,7 +478,8 @@ class BookingController extends Controller
                 $booking['booking_date'],
                 $booking['booking_time'],
                 $validated['customer_name'],
-                $validated['customer_whatsapp']
+                $validated['customer_whatsapp'],
+                bookingCode: $bookingCode
             );
         } catch (BookingSlotConflictException $exception) {
             return redirect()
@@ -505,86 +512,9 @@ class BookingController extends Controller
         $booking['payment_status'] = 'simulasi';
         $booking['reservation_status'] = $persistedBooking->status;
 
-        $tenantContext = app(TenantContext::class);
-        $tenantContext->set($barbershop);
-
-        try {
-            $booking['booking_ids'] = DB::transaction(
-                function () use ($validated, $booking, $services): array {
-                    Barber::withoutGlobalScope('tenant')
-                        ->where('go_barbershop_id', $booking['shop_id'])
-                        ->whereKey($booking['barber_id'])
-                        ->lockForUpdate()
-                        ->firstOrFail();
-
-                    $this->ensureBookingSlotIsAvailable(
-                        $booking['shop_id'],
-                        $booking['barber_id'],
-                        $booking['booking_date'],
-                        $booking['booking_time']
-                    );
-
-                    $customer = Customer::query()->firstOrCreate([
-                        'name' => $validated['customer_name'],
-                        'phone' => $validated['customer_phone'],
-                    ]);
-
-                    $bookingIds = [];
-
-                    foreach ($services as $service) {
-                        $customerBooking = Booking::query()->create([
-                            'customer_id' => $customer->customer_id,
-                            'service_id' => $service->service_id,
-                            'barber_id' => $booking['barber_id'],
-                            'booking_date' => $booking['booking_date'],
-                            'time_slot' => $booking['booking_time'],
-                            'status' => 'pending',
-                            'booking_code' => $booking['booking_code'],
-                        ]);
-
-                        $bookingIds[] = $customerBooking->booking_id;
-                    }
-
-                    return $bookingIds;
-                }
-            );
-        } catch (ValidationException $exception) {
-            return redirect()
-                ->route('booking.schedule', $shop)
-                ->withErrors($exception->errors())
-                ->withInput([
-                    'barber_id' => $booking['barber_id'],
-                    'booking_date' => $booking['booking_date'],
-                    'booking_time' => $booking['booking_time'],
-                ]);
-        } finally {
-            $tenantContext->clear();
-        }
-
         session(['booking' => $booking]);
 
         return redirect()->route('booking.success', $shop);
-    }
-
-    private function ensureBookingSlotIsAvailable(
-        int $shopId,
-        int $barberId,
-        string $bookingDate,
-        string $bookingTime
-    ): void {
-        $slotIsTaken = Booking::withoutGlobalScope('tenant')
-            ->where('go_barbershop_id', $shopId)
-            ->where('barber_id', $barberId)
-            ->whereDate('booking_date', $bookingDate)
-            ->where('time_slot', $bookingTime)
-            ->where('status', '!=', 'cancelled')
-            ->exists();
-
-        if ($slotIsTaken) {
-            throw ValidationException::withMessages([
-                'booking_time' => 'Jadwal ini sudah dipesan. Silakan pilih tanggal atau jam lain.',
-            ]);
-        }
     }
 
     // BOOKING BERHASIL

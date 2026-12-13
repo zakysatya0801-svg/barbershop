@@ -600,6 +600,14 @@ class PublicBookingApiControllerTest extends TestCase
             'email' => $user->email,
             'phone' => '081234567890',
         ]);
+        $owner->subscriptions()->create([
+            'plan' => 'monthly',
+            'amount' => 0,
+            'status' => 'active',
+            'is_transition' => true,
+            'starts_at' => now(),
+            'ends_at' => now()->addDays(30),
+        ]);
         $shop = GoBarberShop::query()->create([
             'owner_id' => $owner->owner_id,
             'barbershop_name' => 'Barbershop '.$suffix.' '.$user->user_id,

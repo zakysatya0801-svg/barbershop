@@ -45,15 +45,6 @@ class Service extends Model
         ];
     }
 
-    public function goBarbershop(): BelongsTo
-    {
-        return $this->belongsTo(
-            GoBarberShop::class,
-            'go_barbershop_id',
-            'go_barbershop_id'
-        );
-    }
-
     public function getRouteKeyName(): string
     {
         return 'service_id';
