@@ -66,6 +66,13 @@
         </div>
         <div class="card-body">
             @forelse ($pendingSubscriptions as $subscription)
+                @php
+                    $proofUrl = route('admin.subscriptions.proof', [
+                        'ownerSubscription' => $subscription,
+                        'v' => $subscription->updated_at->timestamp,
+                    ]);
+                @endphp
+
                 <section class="border rounded p-3 mb-3">
                     <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
                         <div>
@@ -75,18 +82,26 @@
                         <div class="text-end">
                             <strong>Rp{{ number_format($monthlyPrice, 0, ',', '.') }}</strong>
                             <div class="small text-body-secondary">
-                                {{ $subscription->created_at->format('d-m-Y H:i') }}
+                                {{ $subscription->created_at->copy()->setTimezone('Asia/Jakarta')->format('d-m-Y H:i') }}
                             </div>
                         </div>
                     </div>
 
                     <a
-                        href="{{ route('admin.subscriptions.proof', $subscription) }}"
+                        href="{{ $proofUrl }}"
                         target="_blank"
                         rel="noopener"
-                        class="btn btn-outline-secondary btn-sm mb-3"
+                        class="d-inline-flex flex-column align-items-start text-decoration-none mb-3"
                     >
-                        Lihat bukti pembayaran
+                        <img
+                            src="{{ $proofUrl }}"
+                            alt="Pratinjau bukti pembayaran {{ $subscription->owner->nama_owners }}"
+                            class="img-thumbnail mb-2"
+                            style="max-width: 320px; max-height: 320px; object-fit: contain"
+                        >
+                        <span class="btn btn-outline-secondary btn-sm">
+                            Lihat bukti pembayaran ukuran penuh
+                        </span>
                     </a>
 
                     <div class="d-flex flex-wrap align-items-end gap-2">

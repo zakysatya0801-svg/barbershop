@@ -40,7 +40,7 @@ class OwnerSubscriptionTest extends TestCase
         $this->assertSame('2027-01-09 12:00:00', $trial->ends_at->format('Y-m-d H:i:s'));
     }
 
-    public function test_owner_can_find_the_payment_action_while_free_trial_is_active(): void
+    public function test_owner_sees_subscription_payment_form_while_free_trial_is_active(): void
     {
         [$user, $owner] = $this->createOwner();
         OwnerSubscription::factory()->active()->create([
@@ -58,9 +58,24 @@ class OwnerSubscriptionTest extends TestCase
             ->get(route('owner.subscription'))
             ->assertOk()
             ->assertSee('Uji coba gratis 30 hari aktif')
-            ->assertSee('href="#subscription-payment"', false)
-            ->assertSee('Berlangganan Sekarang')
+            ->assertDontSee('Berlangganan Sekarang')
             ->assertSee('Kirim bukti pembayaran untuk berlangganan');
+    }
+
+    public function test_owner_sees_pending_payment_time_in_western_indonesia_time(): void
+    {
+        [$user, $owner] = $this->createOwner();
+        OwnerSubscription::factory()->create([
+            'owner_id' => $owner->owner_id,
+            'created_at' => '2026-12-13 06:58:00',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('owner.subscription'))
+            ->assertOk()
+            ->assertSee('Bukti pembayaran tanggal')
+            ->assertSee('13-12-2026 13:58')
+            ->assertSee('sedang menunggu konfirmasi admin.');
     }
 
     public function test_owner_can_submit_qris_proof_for_the_fixed_monthly_price(): void
