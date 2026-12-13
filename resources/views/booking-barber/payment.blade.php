@@ -246,6 +246,32 @@
             cursor: pointer;
         }
 
+        .customer-field {
+            margin-bottom: 15px;
+        }
+
+        .customer-field label {
+            display: block;
+            margin-bottom: 7px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .customer-field input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #dfe3e8;
+            border-radius: 9px;
+            font: inherit;
+            font-size: 12px;
+        }
+
+        .field-error {
+            margin-top: 6px;
+            color: #dc2626;
+            font-size: 11px;
+        }
+
         .btn-pay {
             border: none;
             background: #090d19;
@@ -465,13 +491,47 @@
                 </strong>
             </div>
 
-            <!-- FORM PEMBAYARAN BERHASIL -->
             <form
+                id="booking-confirm-form"
                 action="{{ route('booking.payment.confirm', $barbershop->go_barbershop_id) }}"
                 method="POST"
                 onsubmit="return confirm('Apakah kamu yakin ingin mengonfirmasi reservasi ini?')"
             >
                 @csrf
+
+                <div class="customer-field">
+                    <label for="customer_name">Nama pelanggan</label>
+                    <input
+                        id="customer_name"
+                        type="text"
+                        name="customer_name"
+                        value="{{ old('customer_name', $booking['customer_name'] ?? '') }}"
+                        maxlength="255"
+                        autocomplete="name"
+                        required
+                    >
+                    @error('customer_name')
+                        <div class="field-error">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="customer-field">
+                    <label for="customer_whatsapp">Nomor WhatsApp</label>
+                    <input
+                        id="customer_whatsapp"
+                        type="tel"
+                        name="customer_whatsapp"
+                        value="{{ old('customer_whatsapp', $booking['customer_whatsapp'] ?? '') }}"
+                        maxlength="30"
+                        inputmode="tel"
+                        autocomplete="tel"
+                        placeholder="081234567890"
+                        required
+                    >
+                    @error('customer_whatsapp')
+                        <div class="field-error">{{ $message }}</div>
+                    @enderror
+                </div>
 
                 <button type="submit" class="btn-pay">
                     Konfirmasi Pembayaran →

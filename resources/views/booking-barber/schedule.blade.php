@@ -257,6 +257,33 @@
             margin-top: 7px;
         }
 
+        .slot-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .slot-button {
+            padding: 10px 13px;
+            border: 1px solid #dfe3e8;
+            border-radius: 9px;
+            background: white;
+            color: #101828;
+            font: inherit;
+            cursor: pointer;
+        }
+
+        .slot-button[aria-pressed="true"] {
+            border-color: #ffa500;
+            background: #fffaf0;
+            font-weight: 700;
+        }
+
+        .btn-next:disabled {
+            opacity: .55;
+            cursor: not-allowed;
+        }
+
         .summary-card {
             position: sticky;
             top: 20px;
@@ -439,7 +466,8 @@
                 </div>
             @endif
 
-            <form action="{{ route('booking.schedule.store', $barbershop->go_barbershop_id) }}"
+            <form id="booking-schedule-form"
+                  action="{{ route('booking.schedule.store', $barbershop->go_barbershop_id) }}"
                   method="POST">
                 @csrf
 
@@ -522,13 +550,16 @@
                         <label for="booking_time">Jam Booking</label>
 
                         <input
-                            type="time"
+                            type="hidden"
                             id="booking_time"
                             name="booking_time"
-                            class="form-control"
                             value="{{ old('booking_time') }}"
-                            required
                         >
+
+                        <div id="availability-message" role="status" aria-live="polite">
+                            Pilih barber dan tanggal untuk melihat slot yang tersedia.
+                        </div>
+                        <div id="availability-slots" class="slot-list"></div>
 
                         @error('booking_time')
                             <div class="error-message">{{ $message }}</div>
@@ -537,7 +568,7 @@
 
                 </div>
 
-                <button type="submit" class="btn-next">
+                <button id="booking-submit" type="submit" class="btn-next" disabled>
                     Lanjut ke Pembayaran →
                 </button>
 
@@ -605,6 +636,137 @@
         </aside>
 
     </main>
+
+    <script>
+        (() => {
+            const form = document.getElementById('booking-schedule-form');
+            const dateInput = document.getElementById('booking_date');
+            const timeInput = document.getElementById('booking_time');
+            const slotsContainer = document.getElementById('availability-slots');
+            const message = document.getElementById('availability-message');
+            const submitButton = document.getElementById('booking-submit');
+            const barberInputs = Array.from(
+                form.querySelectorAll('input[name="barber_id"]')
+            );
+            const availabilityBaseUrl = @json(url('/api/barbershops/'.$barbershop->go_barbershop_id.'/barbers'));
+            const barbershopId = @json((int) $barbershop->go_barbershop_id);
+            const serviceId = @json((int) $services->first()->service_id);
+            const oldStartTime = @json(old('booking_time'));
+            let requestId = 0;
+
+            function selectedBarberId() {
+                return barberInputs.find((input) => input.checked)?.value ?? '';
+            }
+
+            function selectSlot(slot, button) {
+                timeInput.value = slot.start_time;
+                slotsContainer.querySelectorAll('.slot-button').forEach((item) => {
+                    item.setAttribute('aria-pressed', String(item === button));
+                });
+                submitButton.disabled = false;
+                message.textContent = `Slot dipilih: ${slot.start_time}–${slot.end_time}`;
+            }
+
+            async function loadAvailability() {
+                const currentRequestId = ++requestId;
+                const barberId = selectedBarberId();
+                const date = dateInput.value;
+                timeInput.value = '';
+                slotsContainer.replaceChildren();
+                submitButton.disabled = true;
+
+                if (!barberId || !date) {
+                    message.textContent = 'Pilih barber dan tanggal untuk melihat slot yang tersedia.';
+                    return;
+                }
+
+                message.textContent = 'Memuat slot dari jadwal aktif barber...';
+                const url = new URL(
+                    `${availabilityBaseUrl}/${encodeURIComponent(barberId)}/availability`,
+                    window.location.origin
+                );
+                url.searchParams.set('date', date);
+                url.searchParams.set('service_id', String(serviceId));
+
+                try {
+                    const response = await fetch(url, {
+                        headers: { Accept: 'application/json' }
+                    });
+                    const payload = await response.json();
+                    const data = payload?.data;
+
+                    if (
+                        !response.ok ||
+                        payload?.success !== true ||
+                        !Array.isArray(data?.slots) ||
+                        Number(data.barbershop_id) !== barbershopId ||
+                        Number(data.barber_id) !== Number(barberId) ||
+                        Number(data.service_id) !== serviceId ||
+                        data.date !== date
+                    ) {
+                        throw new Error('Respons availability tidak valid.');
+                    }
+
+                    if (currentRequestId !== requestId) {
+                        return;
+                    }
+
+                    if (data.slots.length === 0) {
+                        message.textContent =
+                            'Tidak ada slot pada tanggal ini. Shift mungkin tidak aktif, sudah penuh, atau durasi layanan tidak muat.';
+                        return;
+                    }
+
+                    message.textContent = 'Pilih salah satu slot yang tersedia.';
+                    data.slots.forEach((slot) => {
+                        if (
+                            typeof slot?.start_time !== 'string' ||
+                            typeof slot?.end_time !== 'string'
+                        ) {
+                            throw new Error('Format slot availability tidak valid.');
+                        }
+
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        button.className = 'slot-button';
+                        button.textContent = `${slot.start_time}–${slot.end_time}`;
+                        button.setAttribute('aria-pressed', 'false');
+                        button.addEventListener('click', () => selectSlot(slot, button));
+                        slotsContainer.append(button);
+
+                        if (slot.start_time === oldStartTime) {
+                            selectSlot(slot, button);
+                        }
+                    });
+                } catch {
+                    if (currentRequestId !== requestId) {
+                        return;
+                    }
+
+                    timeInput.value = '';
+                    slotsContainer.replaceChildren();
+                    submitButton.disabled = true;
+                    message.textContent =
+                        'Slot gagal dimuat. Periksa koneksi lalu pilih ulang tanggal atau barber.';
+                }
+            }
+
+            barberInputs.forEach((input) => {
+                input.addEventListener('change', loadAvailability);
+            });
+            dateInput.addEventListener('change', loadAvailability);
+            form.addEventListener('submit', (event) => {
+                if (!timeInput.value) {
+                    event.preventDefault();
+                    message.textContent = 'Pilih slot dari daftar availability sebelum melanjutkan.';
+                }
+            });
+
+            if (selectedBarberId() && dateInput.value) {
+                loadAvailability();
+            }
+        })();
+    </script>
 
 </body>
 </html>

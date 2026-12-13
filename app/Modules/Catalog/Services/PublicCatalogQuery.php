@@ -19,36 +19,12 @@ final class PublicCatalogQuery
      */
     public function forBarbershop(GoBarberShop $barbershop): array
     {
-        $barbershopId = $barbershop->go_barbershop_id;
-
         return [
-            'services' => Service::query()
-                ->withoutGlobalScope('tenant')
-                ->where('go_barbershop_id', $barbershopId)
-                ->orderBy('service_name')
-                ->get([
-                    'service_id',
-                    'go_barbershop_id',
-                    'service_name',
-                    'photo',
-                    'price',
-                    'duration',
-                    'is_available',
-                ]),
-            'barbers' => Barber::query()
-                ->withoutGlobalScope('tenant')
-                ->where('go_barbershop_id', $barbershopId)
-                ->orderBy('barber_name')
-                ->get([
-                    'barber_id',
-                    'go_barbershop_id',
-                    'barber_name',
-                    'specialty',
-                    'photo',
-                ]),
+            'services' => $this->servicesForBarbershop($barbershop),
+            'barbers' => $this->barbersForBarbershop($barbershop),
             'products' => Product::query()
                 ->withoutGlobalScope('tenant')
-                ->where('go_barbershop_id', $barbershopId)
+                ->where('go_barbershop_id', $barbershop->go_barbershop_id)
                 ->orderBy('name_product')
                 ->get([
                     'produk_id',
@@ -59,5 +35,43 @@ final class PublicCatalogQuery
                     'photo',
                 ]),
         ];
+    }
+
+    /**
+     * @return Collection<int, Service>
+     */
+    public function servicesForBarbershop(GoBarberShop $barbershop): Collection
+    {
+        return Service::query()
+            ->withoutGlobalScope('tenant')
+            ->where('go_barbershop_id', $barbershop->go_barbershop_id)
+            ->orderBy('service_name')
+            ->get([
+                'service_id',
+                'go_barbershop_id',
+                'service_name',
+                'photo',
+                'price',
+                'duration',
+                'is_available',
+            ]);
+    }
+
+    /**
+     * @return Collection<int, Barber>
+     */
+    public function barbersForBarbershop(GoBarberShop $barbershop): Collection
+    {
+        return Barber::query()
+            ->withoutGlobalScope('tenant')
+            ->where('go_barbershop_id', $barbershop->go_barbershop_id)
+            ->orderBy('barber_name')
+            ->get([
+                'barber_id',
+                'go_barbershop_id',
+                'barber_name',
+                'specialty',
+                'photo',
+            ]);
     }
 }

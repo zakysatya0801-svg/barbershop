@@ -2,6 +2,7 @@
 
 namespace App\Models\Concerns;
 
+use App\Models\GoBarberShop;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -88,21 +89,31 @@ trait BelongsToTenant
                     }
 
                     $foreignKey = $relation->getForeignKeyName();
-                    $relatedId = $model->getAttribute($foreignKey);
+                    $relatedModel = $relation->getRelated();
 
-                    if ($relatedId === null) {
-                        $relatedId = $tenantId;
-                        $model->setAttribute($foreignKey, $relatedId);
+                    if (! $model->exists && $relatedModel instanceof GoBarberShop) {
+                        $model->setAttribute($foreignKey, $tenantId);
                     }
 
-                    $relatedShop = $relation->getRelated()
-                        ->newQueryWithoutScopes()
-                        ->whereKey($relatedId)
-                        ->first();
+                    if (
+                        $model->exists
+                        && ! self::relatedRecordBelongsToTenant(
+                            $relatedModel,
+                            $model->getRawOriginal($foreignKey),
+                            $tenantId
+                        )
+                    ) {
+                        throw new LogicException(
+                            'Data tidak dapat dipindahkan dari barbershop lain.'
+                        );
+                    }
 
                     if (
-                        ! $relatedShop
-                        || (int) $relatedShop->getKey() !== $tenantId
+                        ! self::relatedRecordBelongsToTenant(
+                            $relatedModel,
+                            $model->getAttribute($foreignKey),
+                            $tenantId
+                        )
                     ) {
                         throw new LogicException(
                             'Data terkait bukan milik barbershop aktif.'
@@ -121,20 +132,19 @@ trait BelongsToTenant
                     'go_barbershop_id'
                 );
 
-                if (
-                    $model->exists
-                    && $originalTenantId !== null
-                    && (int) $originalTenantId !== $tenantId
-                ) {
+                if (! $model->exists) {
+                    $model->setAttribute('go_barbershop_id', $tenantId);
+
+                    return;
+                }
+
+                if ($originalTenantId !== null && (int) $originalTenantId !== $tenantId) {
                     throw new LogicException(
                         'Data tidak dapat dipindahkan dari barbershop lain.'
                     );
                 }
 
-                if (
-                    $modelTenantId !== null
-                    && (int) $modelTenantId !== $tenantId
-                ) {
+                if ($modelTenantId !== null && (int) $modelTenantId !== $tenantId) {
                     throw new LogicException(
                         'Data tidak dapat dipindahkan ke barbershop lain.'
                     );
@@ -147,6 +157,23 @@ trait BelongsToTenant
                 );
             }
         );
+    }
+
+    private static function relatedRecordBelongsToTenant(
+        Model $relatedModel,
+        mixed $relatedId,
+        int $tenantId
+    ): bool {
+        if ($relatedId === null) {
+            return false;
+        }
+
+        $relatedRecord = $relatedModel->newQueryWithoutScopes()
+            ->whereKey($relatedId)
+            ->first();
+
+        return $relatedRecord !== null
+            && (int) $relatedRecord->getAttribute('go_barbershop_id') === $tenantId;
     }
 
     /**

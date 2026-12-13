@@ -592,10 +592,24 @@
                 <a href="{{ route('shops.explore') }}">Jelajah Barbershop</a>
                 <a href="#layanan">Layanan</a>
                 <a href="#tentang">Tentang Kami</a>
+                @guest
+                    <a href="{{ route('login') }}">Dashboard</a>
+                @endguest
             </nav>
 
             <div class="nav-actions">
-                <a href="{{ url('/login') }}" class="btn-login">Masuk</a>
+                @guest
+                    <a href="{{ route('login') }}" class="btn-login">Masuk</a>
+                @endguest
+
+                @auth
+                    @if (auth()->user()->hasRole('admin'))
+                        <a href="{{ route('admin.dashboard') }}" class="btn-login">Dashboard</a>
+                    @elseif (auth()->user()->hasRole('owner'))
+                        <a href="{{ route('client.dashboard') }}" class="btn-login">Dashboard</a>
+                    @endif
+                @endauth
+
                 <a href="{{ route('shops.explore') }}" class="btn-register">Mulai Booking</a>
             </div>
         </div>

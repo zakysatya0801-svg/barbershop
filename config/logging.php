@@ -65,6 +65,13 @@ return [
             'replace_placeholders' => true,
         ],
 
+        'testing_requests' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/testing-requests.log'),
+            'level' => 'info',
+            'replace_placeholders' => true,
+        ],
+
         'daily' => [
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),

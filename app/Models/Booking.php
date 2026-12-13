@@ -17,6 +17,18 @@ class Booking extends Model
 
     protected $primaryKey = 'booking_id';
 
+    public const STATUSES = [
+        'pending',
+        'confirmed',
+        'completed',
+        'cancelled',
+    ];
+
+    private const STATUS_TRANSITIONS = [
+        'pending' => ['confirmed', 'cancelled'],
+        'confirmed' => ['completed', 'cancelled'],
+    ];
+
     // Kolom yang boleh diisi melalui mass assignment.
     // service_id disesuaikan dengan nama kolom database.
     protected $fillable = [
@@ -25,7 +37,13 @@ class Booking extends Model
         'barber_id',
         'booking_date',
         'time_slot',
+        'end_time',
         'status',
+        'status_token_hash',
+    ];
+
+    protected $hidden = [
+        'status_token_hash',
     ];
 
     protected static function booted(): void
@@ -105,6 +123,19 @@ class Booking extends Model
         return [
             'booking_date' => 'date',
         ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function availableStatusTransitions(): array
+    {
+        return self::STATUS_TRANSITIONS[$this->status] ?? [];
+    }
+
+    public function canTransitionTo(string $status): bool
+    {
+        return in_array($status, $this->availableStatusTransitions(), true);
     }
 
     // Menghubungkan booking dengan customer yang membuat reservasi.

@@ -120,21 +120,23 @@ class BarberController extends Controller
     }
 
     // Menghapus data barber.
-    public function destroy(Request $request, Barber $barber): RedirectResponse
+    public function destroy(Request $request, int $barber): RedirectResponse
     {
         $owner = $request->user()->admin->owners()->firstOrFail();
+        $barbershopIds = $owner->goBarberShops()
+            ->pluck('go_barbershop_id');
 
-        // Memastikan barber yang akan dihapus milik Owner yang login.
-        $barbershop = $owner->goBarberShops()
-            ->where('go_barbershop_id', $barber->go_barbershop_id)
+        $ownedBarber = Barber::withoutGlobalScope('tenant')
+            ->whereIn('go_barbershop_id', $barbershopIds)
+            ->whereKey($barber)
             ->firstOrFail();
 
         // Menghapus file foto jika tersedia.
-        if ($barber->photo) {
-            Storage::disk('public')->delete($barber->photo);
+        if ($ownedBarber->photo) {
+            Storage::disk('public')->delete($ownedBarber->photo);
         }
 
-        $barber->delete();
+        $ownedBarber->delete();
 
         return redirect()
             ->route('owner.barber')
