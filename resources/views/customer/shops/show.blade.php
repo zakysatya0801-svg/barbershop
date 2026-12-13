@@ -244,5 +244,30 @@
             </section>
         </aside>
     </div>
-</div>
-@endsection
+</section>
+
+<section class="barbers-section">
+    <h2>Barber Barbershop</h2>
+    <p>Kenali barber yang siap melayani kamu.</p>
+
+    <div class="barbers-list">
+        @forelse ($barbershop->barbers as $barber)
+            <div class="barber-item">
+                @if ($barber->photo)
+                    <img
+                        src="{{ asset('storage/' . $barber->photo) }}"
+                        alt="Foto {{ $barber->barber_name }}"
+                        width="64"
+                        height="64"
+                        loading="lazy"
+                    >
+                @endif
+
+                <h3>{{ $barber->barber_name }}</h3>
+                <p>{{ $barber->specialty }}</p>
+            </div>
+        @empty
+            <p>Belum ada barber yang terdaftar di barbershop ini.</p>
+        @endforelse
+    </div>
+</section>

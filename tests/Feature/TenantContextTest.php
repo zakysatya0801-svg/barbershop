@@ -142,6 +142,99 @@ class TenantContextTest extends TestCase
             $goBarberShopA->go_barbershop_id,
             $service->go_barbershop_id
         );
+        $this->assertDatabaseHas('services', [
+            'service_id' => $service->service_id,
+            'go_barbershop_id' => $goBarberShopA->go_barbershop_id,
+        ]);
+        $this->assertDatabaseMissing('services', [
+            'service_id' => $service->service_id,
+            'go_barbershop_id' => $goBarberShopB->go_barbershop_id,
+        ]);
+    }
+
+    public function test_tenant_id_from_mass_assignment_cannot_override_a_new_barber(): void
+    {
+        $goBarberShopA = $this->createGoBarberShop();
+        $goBarberShopB = $this->createGoBarberShop();
+        app(TenantContext::class)->set($goBarberShopA);
+
+        $barber = new Barber([
+            'barber_name' => 'Barber A',
+            'specialty' => 'Haircut',
+        ]);
+        $barber->go_barbershop_id = $goBarberShopB->go_barbershop_id;
+        $barber->save();
+
+        $this->assertSame(
+            $goBarberShopA->go_barbershop_id,
+            $barber->go_barbershop_id
+        );
+        $this->assertDatabaseHas('barbers', [
+            'barber_id' => $barber->barber_id,
+            'go_barbershop_id' => $goBarberShopA->go_barbershop_id,
+        ]);
+    }
+
+    public function test_an_existing_barber_cannot_be_moved_to_another_barbershop(): void
+    {
+        $goBarberShopA = $this->createGoBarberShop();
+        $goBarberShopB = $this->createGoBarberShop();
+        $barber = $this->createBarber($goBarberShopA, 'Barber A');
+        app(TenantContext::class)->set($goBarberShopB);
+        $barber->go_barbershop_id = $goBarberShopB->go_barbershop_id;
+
+        try {
+            $barber->save();
+            $this->fail('A barber cannot be moved to another barbershop.');
+        } catch (LogicException $exception) {
+            $this->assertSame(
+                'Data tidak dapat dipindahkan dari barbershop lain.',
+                $exception->getMessage()
+            );
+        }
+
+        $this->assertDatabaseHas('barbers', [
+            'barber_id' => $barber->barber_id,
+            'go_barbershop_id' => $goBarberShopA->go_barbershop_id,
+        ]);
+    }
+
+    public function test_a_child_tenant_record_cannot_be_moved_to_another_barbershop(): void
+    {
+        $goBarberShopA = $this->createGoBarberShop();
+        $goBarberShopB = $this->createGoBarberShop();
+        $customer = Customer::query()->create([
+            'name' => 'Customer',
+            'phone' => '081234567890',
+        ]);
+        $bookingA = $this->createBooking($goBarberShopA, $customer, 'A');
+        $bookingB = $this->createBooking($goBarberShopB, $customer, 'B');
+
+        app(TenantContext::class)->set($goBarberShopA);
+        $request = CustomerRequest::query()->create([
+            'booking_id' => $bookingA->booking_id,
+            'customer_id' => $customer->customer_id,
+            'massage' => 'Request A',
+            'status' => 'pending',
+        ]);
+
+        app(TenantContext::class)->set($goBarberShopB);
+        $request->booking_id = $bookingB->booking_id;
+
+        try {
+            $request->save();
+            $this->fail('A request cannot be moved to another barbershop.');
+        } catch (LogicException $exception) {
+            $this->assertSame(
+                'Data tidak dapat dipindahkan dari barbershop lain.',
+                $exception->getMessage()
+            );
+        }
+
+        $this->assertDatabaseHas('requests', [
+            'request_id' => $request->request_id,
+            'booking_id' => $bookingA->booking_id,
+        ]);
     }
 
     public function test_booking_cannot_combine_a_service_and_barber_from_different_barbershops(): void
@@ -273,6 +366,30 @@ class TenantContextTest extends TestCase
             return Barber::query()->create([
                 'barber_name' => $name,
                 'specialty' => 'Haircut',
+            ]);
+        } finally {
+            $context->clear();
+        }
+    }
+
+    private function createBooking(
+        GoBarberShop $goBarberShop,
+        Customer $customer,
+        string $suffix
+    ): Booking {
+        $service = $this->createService($goBarberShop, 'Service '.$suffix);
+        $barber = $this->createBarber($goBarberShop, 'Barber '.$suffix);
+        $context = app(TenantContext::class);
+        $context->set($goBarberShop);
+
+        try {
+            return Booking::query()->create([
+                'customer_id' => $customer->customer_id,
+                'service_id' => $service->service_id,
+                'barber_id' => $barber->barber_id,
+                'booking_date' => '2026-10-24',
+                'time_slot' => '10:00:00',
+                'status' => 'pending',
             ]);
         } finally {
             $context->clear();

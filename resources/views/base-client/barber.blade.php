@@ -84,20 +84,30 @@
                         </td>
 
                         <td>
-                            {{-- Form hapus menggunakan HTTP DELETE --}}
-                            <form
-                                action="{{ route('owner.barber.destroy', $barber->barber_id) }}"
-                                method="POST"
-                                onsubmit="return confirm('Yakin ingin menghapus barber ini?')"
-                            >
-                                @csrf
-                                @method('DELETE')
+                            <div class="d-flex flex-wrap gap-2">
+                                <a
+                                    href="{{ route('owner.barber.schedules.index', ['barber' => $barber->barber_id]) }}"
+                                    class="btn btn-outline-primary btn-sm"
+                                >
+                                    <i class="bi bi-calendar-week me-1"></i>
+                                    Jadwal
+                                </a>
 
-                                <button type="submit" class="btn btn-danger btn-sm">
-                                    <i class="bi bi-trash"></i>
-                                    Hapus
-                                </button>
-                            </form>
+                                {{-- Form hapus menggunakan HTTP DELETE --}}
+                                <form
+                                    action="{{ route('owner.barber.destroy', $barber->barber_id) }}"
+                                    method="POST"
+                                    onsubmit="return confirm('Yakin ingin menghapus barber ini?')"
+                                >
+                                    @csrf
+                                    @method('DELETE')
+
+                                    <button type="submit" class="btn btn-danger btn-sm">
+                                        <i class="bi bi-trash"></i>
+                                        Hapus
+                                    </button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                 @empty
