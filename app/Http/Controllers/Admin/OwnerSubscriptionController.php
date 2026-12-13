@@ -10,7 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class OwnerSubscriptionController extends Controller
 {
@@ -32,7 +32,7 @@ class OwnerSubscriptionController extends Controller
         ]);
     }
 
-    public function proof(OwnerSubscription $ownerSubscription): StreamedResponse
+    public function proof(OwnerSubscription $ownerSubscription): BinaryFileResponse
     {
         abort_if(
             ! $ownerSubscription->payment_proof_path
@@ -40,9 +40,21 @@ class OwnerSubscriptionController extends Controller
             404
         );
 
-        return Storage::disk('local')->response(
-            $ownerSubscription->payment_proof_path
+        $disk = Storage::disk('local');
+        $path = $ownerSubscription->payment_proof_path;
+
+        $response = response()->file(
+            $disk->path($path),
+            [
+                'Content-Type' => $disk->mimeType($path),
+                'Content-Disposition' => 'inline',
+                'Cache-Control' => 'no-store, no-cache, must-revalidate',
+                'Pragma' => 'no-cache',
+                'Expires' => '0',
+            ]
         );
+
+        return $response->setPrivate();
     }
 
     public function updateQris(

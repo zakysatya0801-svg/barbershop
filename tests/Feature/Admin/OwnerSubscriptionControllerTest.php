@@ -104,6 +104,21 @@ class OwnerSubscriptionControllerTest extends TestCase
         Storage::disk('public')->assertExists('subscriptions/merchant-qris.png');
     }
 
+    public function test_admin_sees_pending_payment_time_in_western_indonesia_time(): void
+    {
+        $admin = $this->createUserWithRole('admin');
+        [, $owner] = $this->createOwner('owner');
+        OwnerSubscription::factory()->create([
+            'owner_id' => $owner->owner_id,
+            'created_at' => '2026-12-13 06:58:00',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.subscriptions.index'))
+            ->assertOk()
+            ->assertSee('13-12-2026 13:58');
+    }
+
     public function test_admin_can_upload_a_jpeg_qris_and_owners_can_view_it(): void
     {
         $admin = $this->createUserWithRole('admin');
@@ -203,6 +218,7 @@ class OwnerSubscriptionControllerTest extends TestCase
     {
         $admin = $this->createUserWithRole('admin');
         [, $owner] = $this->createOwner('owner');
+        $proof = UploadedFile::fake()->image('private-proof.jpg');
         $subscription = OwnerSubscription::factory()->create([
             'owner_id' => $owner->owner_id,
             'payment_proof_path' => 'subscription-proofs/private-proof.jpg',
@@ -210,12 +226,41 @@ class OwnerSubscriptionControllerTest extends TestCase
         Storage::fake('local');
         Storage::disk('local')->put(
             $subscription->payment_proof_path,
-            'payment proof'
+            $proof->get()
         );
 
         $this->actingAs($admin)
             ->get(route('admin.subscriptions.proof', $subscription))
-            ->assertOk();
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/jpeg')
+            ->assertHeader('Content-Disposition', 'inline')
+            ->assertHeader('Cache-Control', 'must-revalidate, no-cache, no-store, private')
+            ->assertHeader('Pragma', 'no-cache');
+    }
+
+    public function test_admin_can_preview_uploaded_payment_proof_in_the_pending_list(): void
+    {
+        $admin = $this->createUserWithRole('admin');
+        [, $owner] = $this->createOwner('owner');
+        $subscription = OwnerSubscription::factory()->create([
+            'owner_id' => $owner->owner_id,
+            'payment_proof_path' => 'subscription-proofs/private-proof.jpg',
+        ]);
+        Storage::fake('local');
+        Storage::disk('local')->put(
+            $subscription->payment_proof_path,
+            UploadedFile::fake()->image('private-proof.jpg')->get()
+        );
+        $proofUrl = route('admin.subscriptions.proof', [
+            'ownerSubscription' => $subscription,
+            'v' => $subscription->updated_at->timestamp,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.subscriptions.index'))
+            ->assertOk()
+            ->assertSee('src="'.$proofUrl.'"', false)
+            ->assertSee('alt="Pratinjau bukti pembayaran '.$owner->nama_owners.'"', false);
     }
 
     private function createUserWithRole(string $role): User
