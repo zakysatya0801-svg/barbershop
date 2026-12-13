@@ -188,6 +188,16 @@
             </div>
 
             <div class="row">
+                <span>Nama pelanggan</span>
+                <strong>{{ $booking['customer_name'] }}</strong>
+            </div>
+
+            <div class="row">
+                <span>WhatsApp</span>
+                <strong>{{ $booking['customer_whatsapp'] }}</strong>
+            </div>
+
+            <div class="row">
                 <span>Barber</span>
                 <strong>{{ $booking['barber_name'] }}</strong>
             </div>

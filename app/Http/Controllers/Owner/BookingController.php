@@ -4,15 +4,20 @@ namespace App\Http\Controllers\Owner;
 
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
+use App\Models\GoBarberShop;
+use App\Models\Owner;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class BookingController extends Controller
 {
     // Mengambil data Owner berdasarkan akun yang sedang login.
-    private function getOwner(Request $request)
+    private function getOwner(Request $request): ?Owner
     {
         return $request->user()
             ->admin
@@ -75,5 +80,87 @@ class BookingController extends Controller
             'owner',
             'bookings'
         ));
+    }
+
+    public function updateStatus(
+        Request $request,
+        int $bookingId,
+        TenantContext $tenantContext
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'status' => ['required', 'string', Rule::in(Booking::STATUSES)],
+        ]);
+        $owner = $this->getOwner($request);
+
+        if (! $owner) {
+            return redirect()
+                ->route('client.dashboard')
+                ->with('error', 'Data Owner tidak ditemukan.');
+        }
+
+        $bookingShop = $this->findBookingShop(
+            $owner,
+            $bookingId,
+            $tenantContext
+        );
+
+        abort_if($bookingShop === null, 404);
+
+        try {
+            DB::transaction(function () use (
+                $owner,
+                $bookingShop,
+                $bookingId,
+                $validated,
+                $tenantContext
+            ): void {
+                $lockedShop = $owner->goBarberShops()
+                    ->whereKey($bookingShop->getKey())
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $tenantContext->set($lockedShop);
+
+                $booking = Booking::query()
+                    ->whereKey($bookingId)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if (! $booking->canTransitionTo($validated['status'])) {
+                    throw ValidationException::withMessages([
+                        'status' => 'Transisi status reservasi tersebut tidak diperbolehkan.',
+                    ]);
+                }
+
+                $booking->status = $validated['status'];
+                $booking->save();
+            }, attempts: 3);
+        } finally {
+            $tenantContext->clear();
+        }
+
+        return redirect()
+            ->route('owner.booking')
+            ->with('success', 'Status reservasi berhasil diperbarui.');
+    }
+
+    private function findBookingShop(
+        Owner $owner,
+        int $bookingId,
+        TenantContext $tenantContext
+    ): ?GoBarberShop {
+        try {
+            foreach ($owner->goBarberShops as $shop) {
+                $tenantContext->set($shop);
+
+                if (Booking::query()->whereKey($bookingId)->exists()) {
+                    return $shop;
+                }
+            }
+
+            return null;
+        } finally {
+            $tenantContext->clear();
+        }
     }
 }

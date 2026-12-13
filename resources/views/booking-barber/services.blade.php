@@ -164,7 +164,7 @@
             @forelse($services as $service)
                 <label class="service">
                     <input
-                        type="checkbox"
+                        type="radio"
                         name="service_ids[]"
                         value="{{ $service->service_id }}"
                         data-price="{{ $service->price }}"
@@ -232,7 +232,7 @@
 </footer>
 
 <script>
-    const checkboxes = document.querySelectorAll('.service input[type="checkbox"]');
+    const serviceOptions = document.querySelectorAll('.service input[type="radio"]');
     const totalElement = document.getElementById('total');
     const countElement = document.getElementById('count');
     const durationElement = document.getElementById('duration');
@@ -242,10 +242,10 @@
         let duration = 0;
         let count = 0;
 
-        checkboxes.forEach((checkbox) => {
-            if (checkbox.checked) {
-                total += Number(checkbox.dataset.price);
-                duration += Number(checkbox.dataset.duration);
+        serviceOptions.forEach((serviceOption) => {
+            if (serviceOption.checked) {
+                total += Number(serviceOption.dataset.price);
+                duration += Number(serviceOption.dataset.duration);
                 count++;
             }
         });
@@ -255,8 +255,8 @@
         durationElement.textContent = duration + ' menit';
     }
 
-    checkboxes.forEach((checkbox) => {
-        checkbox.addEventListener('change', updateSummary);
+    serviceOptions.forEach((serviceOption) => {
+        serviceOption.addEventListener('change', updateSummary);
     });
 </script>
 

@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\BookingSlotConflictException;
 use App\Models\GoBarberShop;
 use App\Modules\Catalog\Services\PublicCatalogQuery;
+use App\Modules\Ordering\Services\BookingAvailabilityService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -34,7 +37,7 @@ class BookingController extends Controller
             ->firstOrFail();
 
         $validated = $request->validate([
-            'service_ids' => ['required', 'array', 'min:1'],
+            'service_ids' => ['required', 'array', 'size:1'],
             'service_ids.*' => ['required', 'integer', 'distinct'],
         ]);
 
@@ -104,7 +107,11 @@ class BookingController extends Controller
     }
 
     // SIMPAN BARBER DAN JADWAL
-    public function storeSchedule(Request $request, $shop)
+    public function storeSchedule(
+        Request $request,
+        BookingAvailabilityService $bookingAvailability,
+        $shop
+    )
     {
         $barbershop = GoBarberShop::where('go_barbershop_id', $shop)
             ->firstOrFail();
@@ -121,7 +128,11 @@ class BookingController extends Controller
 
         $validated = $request->validate([
             'barber_id' => ['required', 'integer'],
-            'booking_date' => ['required', 'date', 'after_or_equal:today'],
+            'booking_date' => [
+                'required',
+                'date_format:Y-m-d',
+                'after_or_equal:today',
+            ],
             'booking_time' => ['required', 'date_format:H:i'],
         ]);
 
@@ -136,6 +147,27 @@ class BookingController extends Controller
         if (! $barber) {
             throw ValidationException::withMessages([
                 'barber_id' => 'Barber tidak ditemukan pada barbershop ini.',
+            ]);
+        }
+
+        $serviceIds = $booking['service_ids'];
+        $availability = $bookingAvailability->availableSlots(
+            (int) $barbershop->go_barbershop_id,
+            (int) $barber->barber_id,
+            (int) $serviceIds[0],
+            $validated['booking_date']
+        );
+        $selectedSlotIsAvailable = collect($availability['slots'])
+            ->contains(
+                fn (array $slot): bool => $slot['start_time']
+                    === $validated['booking_time']
+            );
+
+        if (! $selectedSlotIsAvailable) {
+            throw ValidationException::withMessages([
+                'booking_time' => [
+                    'Slot tidak tersedia pada shift aktif barber untuk tanggal ini. Pilih salah satu slot yang tersedia.',
+                ],
             ]);
         }
 
@@ -189,8 +221,11 @@ class BookingController extends Controller
     }
 
     // KONFIRMASI PEMBAYARAN SIMULASI BERHASIL
-    public function confirmPayment(Request $request, $shop)
-    {
+    public function confirmPayment(
+        Request $request,
+        BookingAvailabilityService $bookingAvailability,
+        int|string $shop
+    ): RedirectResponse {
         $barbershop = GoBarberShop::where('go_barbershop_id', $shop)
             ->firstOrFail();
 
@@ -200,18 +235,75 @@ class BookingController extends Controller
             ! $booking ||
             ($booking['shop_id'] ?? null) != $barbershop->go_barbershop_id ||
             empty($booking['barber_id']) ||
-            empty($booking['service_ids'])
+            ! is_array($booking['service_ids'] ?? null) ||
+            count($booking['service_ids']) !== 1 ||
+            empty($booking['booking_date']) ||
+            empty($booking['booking_time'])
         ) {
             return redirect()->route('booking', $shop)
                 ->with('error', 'Data booking tidak lengkap. Silakan ulangi booking.');
         }
 
-        // Ini masih simulasi, belum terhubung payment gateway.
-        $booking['booking_code'] = $booking['booking_code']
+        if (! empty($booking['booking_id'])) {
+            return redirect()->route('booking.success', $shop);
+        }
+
+        $validated = $request->validate([
+            'customer_name' => ['required', 'string', 'max:255'],
+            'customer_whatsapp' => [
+                'required',
+                'string',
+                'max:30',
+                'regex:/^\+?[0-9()\s.-]+$/',
+            ],
+        ]);
+
+        $booking['customer_name'] = $validated['customer_name'];
+        $booking['customer_whatsapp'] = $validated['customer_whatsapp'];
+        session(['booking' => $booking]);
+        $bookingCode = $booking['booking_code']
             ?? 'GB-'.strtoupper(bin2hex(random_bytes(4)));
 
+        try {
+            $persistedBooking = $bookingAvailability->createBooking(
+                (int) $barbershop->go_barbershop_id,
+                (int) $booking['barber_id'],
+                (int) $booking['service_ids'][0],
+                $booking['booking_date'],
+                $booking['booking_time'],
+                $validated['customer_name'],
+                $validated['customer_whatsapp']
+            );
+        } catch (BookingSlotConflictException $exception) {
+            return redirect()
+                ->route('booking.schedule', $shop)
+                ->withErrors(['booking_time' => $exception->getMessage()])
+                ->withInput([
+                    'barber_id' => $booking['barber_id'],
+                    'booking_date' => $booking['booking_date'],
+                    'booking_time' => $booking['booking_time'],
+                ]);
+        } catch (ValidationException $exception) {
+            $errors = $exception->errors();
+
+            if (! isset($errors['start_time'])) {
+                throw $exception;
+            }
+
+            return redirect()
+                ->route('booking.schedule', $shop)
+                ->withErrors(['booking_time' => $errors['start_time']])
+                ->withInput([
+                    'barber_id' => $booking['barber_id'],
+                    'booking_date' => $booking['booking_date'],
+                    'booking_time' => $booking['booking_time'],
+                ]);
+        }
+
+        $booking['booking_code'] = $bookingCode;
+        $booking['booking_id'] = $persistedBooking->booking_id;
         $booking['payment_status'] = 'simulasi';
-        $booking['reservation_status'] = 'menunggu_verifikasi';
+        $booking['reservation_status'] = $persistedBooking->status;
 
         session(['booking' => $booking]);
 
@@ -229,6 +321,7 @@ class BookingController extends Controller
         if (
             ! $booking ||
             ($booking['shop_id'] ?? null) != $barbershop->go_barbershop_id ||
+            empty($booking['booking_id']) ||
             empty($booking['booking_code']) ||
             empty($booking['service_ids'])
         ) {
