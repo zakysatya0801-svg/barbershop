@@ -247,7 +247,6 @@ class BookingController extends Controller
 
         $serviceIds = $availableServices
             ->whereIn('service_id', $validated['service_ids'])
-            ->where('is_available', true)
             ->pluck('service_id')
             ->map(fn ($id) => (int) $id)
             ->all();

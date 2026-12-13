@@ -24,6 +24,18 @@ class Service extends Model
         'is_available',
     ];
 
+    /**
+     * Setiap service dimiliki oleh satu barbershop.
+     */
+    public function goBarbershop(): BelongsTo
+    {
+        return $this->belongsTo(
+            GoBarberShop::class,
+            'go_barbershop_id',
+            'go_barbershop_id'
+        );
+    }
+
     protected function casts(): array
     {
         return [

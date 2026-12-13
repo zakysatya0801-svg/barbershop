@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Owner;
 
 use App\Http\Controllers\Controller;
+use App\Models\Owner;
 use App\Models\Service;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
