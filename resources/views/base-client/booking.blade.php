@@ -129,18 +129,6 @@
                                             <div class="small mt-1">Alasan: {{ $booking->cancellation_reason }}</div>
                                         @endif
 
-                                        @if ($showCompletionAction)
-                                            <form
-                                                action="{{ route('owner.booking.complete', $booking->booking_id) }}"
-                                                method="POST"
-                                                class="mt-2"
-                                            >
-                                                @csrf
-                                                <button type="submit" class="btn btn-sm btn-primary">
-                                                    Tandai Selesai
-                                                </button>
-                                            </form>
-                                        @endif
                                     </td>
 
                                     <td class="text-nowrap">

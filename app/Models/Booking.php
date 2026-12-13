@@ -39,6 +39,9 @@ class Booking extends Model
         'time_slot',
         'end_time',
         'status',
+        'booking_code',
+        'cancellation_reason',
+        'cancelled_at',
         'status_token_hash',
     ];
 

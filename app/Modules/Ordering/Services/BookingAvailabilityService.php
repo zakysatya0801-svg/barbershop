@@ -99,7 +99,8 @@ final class BookingAvailabilityService
         string $startTime,
         string $customerName,
         string $customerWhatsApp,
-        ?string $statusToken = null
+        ?string $statusToken = null,
+        ?string $bookingCode = null
     ): Booking {
         $bookingDate = $this->validatedDate($date);
         $normalizedWhatsApp = $this->normalizeWhatsApp($customerWhatsApp);
@@ -113,7 +114,8 @@ final class BookingAvailabilityService
             $startTime,
             $customerName,
             $normalizedWhatsApp,
-            $statusToken
+            $statusToken,
+            $bookingCode
         ): Booking {
             $barbershop = GoBarberShop::query()
                 ->whereKey($barbershopId)
@@ -130,7 +132,8 @@ final class BookingAvailabilityService
                     $startTime,
                     $customerName,
                     $normalizedWhatsApp,
-                    $statusToken
+                    $statusToken,
+                    $bookingCode
                 ): Booking {
                     $barber = $this->findBarber(
                         $barbershop,
@@ -187,6 +190,7 @@ final class BookingAvailabilityService
                         'time_slot' => $this->formatTime($startMinute).':00',
                         'end_time' => $this->formatTime($endMinute).':00',
                         'status' => 'pending',
+                        'booking_code' => $bookingCode,
                     ];
 
                     if ($statusToken !== null) {

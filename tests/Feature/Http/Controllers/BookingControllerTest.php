@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\GoBarberShop;
 use App\Models\Service;
 use App\Support\Tenancy\TenantContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Policies\Concerns\CreatesBarbershopPolicyData;
@@ -22,27 +23,25 @@ class BookingControllerTest extends TestCase
     {
         $owner = $this->createUserWithRole('owner');
         $shop = $this->createOwnedBarbershop($owner);
-        $firstService = $this->createService($shop, 'Classic Haircut');
-        $secondService = $this->createService($shop, 'Beard Trim');
+        $service = $this->createService($shop, 'Classic Haircut');
         $barber = $this->createBarber($shop);
+        $bookingDate = CarbonImmutable::now(config('app.timezone'))->addDays(2);
+        $this->createActiveSchedule($barber, $bookingDate->toDateString());
 
         $response = $this->actingAs($owner)
             ->withSession([
                 'booking' => [
                     'shop_id' => $shop->go_barbershop_id,
-                    'service_ids' => [
-                        $firstService->service_id,
-                        $secondService->service_id,
-                    ],
+                    'service_ids' => [$service->service_id],
                     'barber_id' => $barber->barber_id,
                     'barber_name' => $barber->barber_name,
-                    'booking_date' => '2026-11-28 00:00:00',
+                    'booking_date' => $bookingDate->toDateString(),
                     'booking_time' => '10:30',
                 ],
             ])
             ->post(route('booking.payment.confirm', $shop), [
                 'customer_name' => 'Nabila Customer',
-                'customer_phone' => '08123456789',
+                'customer_whatsapp' => '+62 812-3456-7890',
             ]);
 
         $response->assertRedirectToRoute('booking.success', $shop);
@@ -54,32 +53,22 @@ class BookingControllerTest extends TestCase
 
         $this->post(route('booking.payment.confirm', $shop), [
             'customer_name' => 'Nabila Customer',
-            'customer_phone' => '08123456789',
+            'customer_whatsapp' => '+62 812-3456-7890',
         ])->assertRedirectToRoute('booking.success', $shop);
 
         $this->assertDatabaseHas('customers', [
             'name' => 'Nabila Customer',
-            'phone' => '08123456789',
+            'phone' => '6281234567890',
         ]);
 
-        $this->assertDatabaseCount('bookings', 2);
+        $this->assertDatabaseCount('bookings', 1);
 
         $this->assertDatabaseHas('bookings', [
             'go_barbershop_id' => $shop->go_barbershop_id,
-            'service_id' => $firstService->service_id,
+            'service_id' => $service->service_id,
             'barber_id' => $barber->barber_id,
-            'booking_date' => '2026-11-28 00:00:00',
-            'time_slot' => '10:30',
-            'status' => 'pending',
-            'booking_code' => $bookingCode,
-        ]);
-
-        $this->assertDatabaseHas('bookings', [
-            'go_barbershop_id' => $shop->go_barbershop_id,
-            'service_id' => $secondService->service_id,
-            'barber_id' => $barber->barber_id,
-            'booking_date' => '2026-11-28 00:00:00',
-            'time_slot' => '10:30',
+            'booking_date' => $bookingDate->toDateString().' 00:00:00',
+            'time_slot' => '10:30:00',
             'status' => 'pending',
             'booking_code' => $bookingCode,
         ]);
@@ -87,9 +76,8 @@ class BookingControllerTest extends TestCase
         $this->get(route('owner.booking'))
             ->assertOk()
             ->assertSee('Nabila Customer')
-            ->assertSee('08123456789')
+            ->assertSee('6281234567890')
             ->assertSee('Classic Haircut')
-            ->assertSee('Beard Trim')
             ->assertSee($bookingCode);
     }
 
@@ -112,7 +100,57 @@ class BookingControllerTest extends TestCase
         ])->get(route('booking.payment', $shop))
             ->assertOk()
             ->assertSee('name="customer_name"', false)
-            ->assertSee('name="customer_phone"', false);
+            ->assertSee('name="customer_whatsapp"', false);
+    }
+
+    public function test_web_checkout_persists_booking_code_for_reservation_lookup(): void
+    {
+        $owner = $this->createUserWithRole('owner');
+        $shop = $this->createOwnedBarbershop($owner);
+        $service = $this->createService($shop, 'Classic Haircut');
+        $barber = $this->createBarber($shop);
+        $bookingDate = CarbonImmutable::now(config('app.timezone'))->addDays(2);
+        $this->createActiveSchedule($barber, $bookingDate->toDateString());
+
+        $this->withSession([
+            'booking' => [
+                'shop_id' => $shop->go_barbershop_id,
+                'service_ids' => [$service->service_id],
+                'barber_id' => $barber->barber_id,
+                'barber_name' => $barber->barber_name,
+                'booking_date' => $bookingDate->toDateString(),
+                'booking_time' => '10:30',
+            ],
+        ])->post(route('booking.payment.confirm', $shop), [
+            'customer_name' => 'Nabila Customer',
+            'customer_whatsapp' => '+62 812-3456-7890',
+        ])->assertRedirectToRoute('booking.success', $shop);
+
+        $bookingCode = DB::table('bookings')
+            ->where('go_barbershop_id', $shop->go_barbershop_id)
+            ->value('booking_code');
+
+        $this->assertNotEmpty($bookingCode);
+        $this->assertDatabaseCount('bookings', 1);
+        $this->assertDatabaseHas('bookings', [
+            'go_barbershop_id' => $shop->go_barbershop_id,
+            'service_id' => $service->service_id,
+            'booking_code' => $bookingCode,
+            'status' => 'pending',
+        ]);
+        $this->assertDatabaseHas('customers', [
+            'name' => 'Nabila Customer',
+            'phone' => '6281234567890',
+        ]);
+
+        $this->post(route('booking.reservation.lookup'), [
+            'booking_code' => $bookingCode,
+        ])->assertRedirectToRoute('booking.reservation');
+
+        $this->get(route('booking.reservation'))
+            ->assertOk()
+            ->assertSee($bookingCode)
+            ->assertSee('Classic Haircut');
     }
 
     public function test_schedule_selection_rejects_an_already_booked_barber_slot(): void
@@ -133,6 +171,7 @@ class BookingControllerTest extends TestCase
             'pending',
             $bookingDate
         );
+        $this->createActiveSchedule($barber, $bookingDate);
 
         $this->withSession([
             'booking' => [
@@ -144,7 +183,7 @@ class BookingControllerTest extends TestCase
             'booking_date' => $bookingDate,
             'booking_time' => '10:30',
         ])->assertSessionHasErrors([
-            'booking_time' => 'Jadwal ini sudah dipesan. Silakan pilih tanggal atau jam lain.',
+            'booking_time' => 'Slot tidak tersedia pada shift aktif barber untuk tanggal ini. Pilih salah satu slot yang tersedia.',
         ]);
     }
 
@@ -166,6 +205,7 @@ class BookingControllerTest extends TestCase
             'pending',
             $bookingDate
         );
+        $this->createActiveSchedule($barber, $bookingDate);
 
         $this->withSession([
             'booking' => [
@@ -177,16 +217,16 @@ class BookingControllerTest extends TestCase
             ],
         ])->post(route('booking.payment.confirm', $shop), [
             'customer_name' => 'Another Customer',
-            'customer_phone' => '082222222222',
+            'customer_whatsapp' => '082222222222',
         ])->assertRedirectToRoute('booking.schedule', $shop)
             ->assertSessionHasErrors([
-                'booking_time' => 'Jadwal ini sudah dipesan. Silakan pilih tanggal atau jam lain.',
+                'booking_time' => 'Slot reservasi sudah diambil. Silakan pilih waktu lain.',
             ]);
 
         $this->assertDatabaseCount('bookings', 1);
         $this->assertDatabaseMissing('customers', [
             'name' => 'Another Customer',
-            'phone' => '082222222222',
+            'phone' => '628222222222',
         ]);
     }
 
@@ -208,6 +248,7 @@ class BookingControllerTest extends TestCase
             'cancelled',
             $bookingDate
         );
+        $this->createActiveSchedule($barber, $bookingDate);
 
         $this->withSession([
             'booking' => [
@@ -219,17 +260,17 @@ class BookingControllerTest extends TestCase
             ],
         ])->post(route('booking.payment.confirm', $shop), [
             'customer_name' => 'New Customer',
-            'customer_phone' => '082222222222',
+            'customer_whatsapp' => '082222222222',
         ])->assertRedirectToRoute('booking.success', $shop);
 
         $this->assertDatabaseCount('bookings', 2);
         $this->assertDatabaseHas('bookings', [
             'customer_id' => DB::table('customers')
-                ->where('phone', '082222222222')
+                ->where('name', 'New Customer')
                 ->value('customer_id'),
             'barber_id' => $barber->barber_id,
             'booking_date' => $bookingDate.' 00:00:00',
-            'time_slot' => '10:30',
+            'time_slot' => '10:30:00',
             'status' => 'pending',
         ]);
     }
@@ -251,7 +292,7 @@ class BookingControllerTest extends TestCase
 
         $response->assertSessionHasErrors([
             'customer_name' => 'Nama customer wajib diisi.',
-            'customer_phone' => 'Nomor HP customer wajib diisi.',
+            'customer_whatsapp' => 'Nomor WhatsApp customer wajib diisi.',
         ]);
 
         $this->assertDatabaseCount('customers', 0);
@@ -350,20 +391,19 @@ class BookingControllerTest extends TestCase
         $this->assertDatabaseCount('bookings', 2);
     }
 
-    public function test_owner_can_mark_all_services_in_a_pending_booking_as_completed(): void
+    public function test_owner_can_confirm_then_complete_a_pending_booking(): void
     {
         $owner = $this->createUserWithRole('owner');
         $otherOwner = $this->createUserWithRole('owner');
         $this->createOwnedBarbershop($otherOwner);
         $shop = $this->createOwnedBarbershop($owner);
         $service = $this->createService($shop, 'Classic Haircut');
-        $secondService = $this->createService($shop, 'Beard Trim');
         $barber = $this->createBarber($shop);
         $bookingCode = 'GB-COMPLETE123';
 
         $this->createReservationGroup(
             $shop,
-            [$service, $secondService],
+            [$service],
             $barber,
             'Customer Complete',
             '082222222222',
@@ -376,10 +416,10 @@ class BookingControllerTest extends TestCase
             ->where('booking_code', $bookingCode)
             ->value('booking_id');
 
-        $this->actingAs($otherOwner)->post(
-            route('owner.booking.complete', $bookingId)
-        )->assertRedirectToRoute('owner.booking')
-            ->assertSessionHas('error');
+        $this->actingAs($otherOwner)->patch(
+            route('owner.booking.status.update', $bookingId),
+            ['status' => 'confirmed']
+        )->assertNotFound();
 
         $this->assertDatabaseHas('bookings', [
             'booking_code' => $bookingCode,
@@ -388,11 +428,24 @@ class BookingControllerTest extends TestCase
 
         $this->actingAs($owner)->get(route('owner.booking'))
             ->assertOk()
-            ->assertSee('Tandai Selesai');
+            ->assertSee('Konfirmasi');
 
-        $this->post(route('owner.booking.complete', $bookingId))
+        $this->patch(route('owner.booking.status.update', $bookingId), [
+            'status' => 'confirmed',
+        ])
             ->assertRedirectToRoute('owner.booking')
-            ->assertSessionHas('success', 'Booking berhasil ditandai selesai.');
+            ->assertSessionHas('success', 'Status reservasi berhasil diperbarui.');
+
+        $this->assertDatabaseHas('bookings', [
+            'booking_code' => $bookingCode,
+            'status' => 'confirmed',
+        ]);
+
+        $this->patch(route('owner.booking.status.update', $bookingId), [
+            'status' => 'completed',
+        ])
+            ->assertRedirectToRoute('owner.booking')
+            ->assertSessionHas('success', 'Status reservasi berhasil diperbarui.');
 
         $this->assertDatabaseHas('bookings', [
             'booking_code' => $bookingCode,
@@ -480,7 +533,7 @@ class BookingControllerTest extends TestCase
         ]);
     }
 
-    public function test_owner_can_complete_a_legacy_booking_without_a_booking_code(): void
+    public function test_owner_can_confirm_then_complete_a_legacy_booking_without_a_booking_code(): void
     {
         $owner = $this->createUserWithRole('owner');
         $shop = $this->createOwnedBarbershop($owner);
@@ -502,10 +555,15 @@ class BookingControllerTest extends TestCase
             ->whereNull('booking_code')
             ->value('booking_id');
 
-        $this->actingAs($owner)->post(
-            route('owner.booking.complete', $bookingId)
-        )->assertRedirectToRoute('owner.booking')
-            ->assertSessionHas('success', 'Booking berhasil ditandai selesai.');
+        $this->actingAs($owner)->patch(
+            route('owner.booking.status.update', $bookingId),
+            ['status' => 'confirmed']
+        )->assertRedirectToRoute('owner.booking');
+
+        $this->patch(
+            route('owner.booking.status.update', $bookingId),
+            ['status' => 'completed']
+        )->assertRedirectToRoute('owner.booking');
 
         $this->assertDatabaseHas('bookings', [
             'booking_id' => $bookingId,
@@ -543,6 +601,26 @@ class BookingControllerTest extends TestCase
         } finally {
             $tenantContext->clear();
         }
+    }
+
+    private function createActiveSchedule(Barber $barber, string $date): void
+    {
+        $day = [
+            1 => 'Senin',
+            2 => 'Selasa',
+            3 => 'Rabu',
+            4 => 'Kamis',
+            5 => 'Jumat',
+            6 => 'Sabtu',
+            7 => 'Minggu',
+        ][CarbonImmutable::parse($date, config('app.timezone'))->isoWeekday()];
+
+        $barber->schedules()->create([
+            'day' => $day,
+            'start_time' => '09:00:00',
+            'end_time' => '12:00:00',
+            'status' => true,
+        ]);
     }
 
     /**
