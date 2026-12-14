@@ -238,6 +238,7 @@
 
 <body>
 
+    @unless (request()->routeIs('shops.show'))
     <header class="site-header">
         <div class="nav-wrap">
             <a href="{{ route('home') }}" class="brand">
@@ -295,6 +296,7 @@
 
         </div>
     </header>
+    @endunless
 
     <main class="page-main">
         @yield('content')

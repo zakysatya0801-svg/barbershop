@@ -31,18 +31,20 @@ class ShopCatalogTest extends TestCase
             ->assertSee('Rp100.000');
     }
 
-    public function test_shop_explore_and_detail_hide_help_and_dashboard_navigation(): void
+    public function test_shop_detail_hides_navigation_while_explore_keeps_it(): void
     {
         $shop = $this->createShopWithCatalog();
 
         $this->get(route('shops.explore'))
             ->assertOk()
+            ->assertSee('<header class="site-header">', false)
             ->assertDontSee('href="'.route('login').'">Cek Reservasi</a>', false)
             ->assertDontSee('href="'.route('login').'">Bantuan</a>', false)
             ->assertDontSee('href="'.route('login').'">Dashboard</a>', false);
 
         $this->get(route('shops.show', $shop->go_barbershop_id))
             ->assertOk()
+            ->assertDontSee('<header class="site-header">', false)
             ->assertDontSee('href="'.route('login').'">Cek Reservasi</a>', false)
             ->assertDontSee('href="'.route('login').'">Bantuan</a>', false)
             ->assertDontSee('href="'.route('login').'">Dashboard</a>', false);
@@ -54,8 +56,15 @@ class ShopCatalogTest extends TestCase
 
         $this->get(route('shops.show', $shop->go_barbershop_id))
             ->assertOk()
+            ->assertSeeInOrder([
+                '<main class="page-main">',
+                '<div class="shop-detail">',
+                '<section class="shop-hero">',
+                '</main>',
+            ], false)
             ->assertSee('Potong Rambut')
             ->assertSee('Barber Test')
+            ->assertDontSee('Barber Barbershop')
             ->assertSee(route('booking', $shop->go_barbershop_id), false);
     }
 
