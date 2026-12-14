@@ -635,11 +635,25 @@
 
         </aside>
 
+        <div
+            id="booking-availability-config"
+            data-availability-base-url="{{ url('/api/barbershops/'.$barbershop->go_barbershop_id.'/barbers') }}"
+            data-barbershop-id="{{ (int) $barbershop->go_barbershop_id }}"
+            data-service-id="{{ (int) $services->first()->service_id }}"
+            data-old-start-time="{{ old('booking_time') }}"
+            hidden
+        ></div>
+
     </main>
 
     <script>
         (() => {
             const form = document.getElementById('booking-schedule-form');
+            const availabilityConfig = document.getElementById('booking-availability-config');
+            if (!form || !availabilityConfig) {
+                return;
+            }
+
             const dateInput = document.getElementById('booking_date');
             const timeInput = document.getElementById('booking_time');
             const slotsContainer = document.getElementById('availability-slots');
@@ -648,10 +662,10 @@
             const barberInputs = Array.from(
                 form.querySelectorAll('input[name="barber_id"]')
             );
-            const availabilityBaseUrl = @json(url('/api/barbershops/'.$barbershop->go_barbershop_id.'/barbers'));
-            const barbershopId = @json((int) $barbershop->go_barbershop_id);
-            const serviceId = @json((int) $services->first()->service_id);
-            const oldStartTime = @json(old('booking_time'));
+            const availabilityBaseUrl = availabilityConfig.dataset.availabilityBaseUrl;
+            const barbershopId = Number(availabilityConfig.dataset.barbershopId);
+            const serviceId = Number(availabilityConfig.dataset.serviceId);
+            const oldStartTime = availabilityConfig.dataset.oldStartTime ?? '';
             let requestId = 0;
 
             function selectedBarberId() {

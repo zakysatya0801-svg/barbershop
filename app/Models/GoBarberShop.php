@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -174,7 +175,10 @@ class GoBarberShop extends Model
                     return asset($this->photo);
                 }
 
-                return Storage::disk('public')->url($this->photo);
+                /** @var FilesystemAdapter $publicDisk */
+                $publicDisk = Storage::disk('public');
+
+                return $publicDisk->url($this->photo);
             },
         );
     }
