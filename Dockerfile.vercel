@@ -46,4 +46,4 @@ RUN chmod -R ug+rwX storage bootstrap/cache
 # Jalankan FrankenPHP
 EXPOSE 80
 
-CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile"]
+CMD ["frankenphp", "run", "--config", "/app/Caddyfile"]
