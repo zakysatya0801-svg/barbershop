@@ -50,7 +50,7 @@
     <!-- Sidebar navigasi. -->
     <aside class="app-sidebar bg-dark shadow" data-bs-theme="dark">
         <div class="sidebar-brand">
-            <a href="{{ route('client.dashboard') }}"
+            <a href="{{ route('admin.dashboard', request()->query()) }}"
                class="brand-link text-decoration-none">
                 <img src="{{ asset('vendor/adminlte/assets/img/AdminLTELogo.png') }}"
                      alt="Logo AdminLTE"
@@ -65,39 +65,42 @@
                     data-lte-toggle="treeview" role="menu">
 
                     <li class="nav-item">
-                      <a href="{{ route('client.dashboard') }}"
-   class="nav-link {{ request()->routeIs('client.dashboard') ? 'active' : '' }}">
-    <i class="nav-icon bi bi-speedometer2"></i>
-    <p>Dashboard</p>
-</a>
+                        <a href="{{ route('admin.dashboard', request()->query()) }}"
+                           class="nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">
+                            <i class="nav-icon bi bi-speedometer2"></i>
+                            <p>Dashboard</p>
+                        </a>
                     </li>
 
-                    <!-- Menu sementara; halaman CRUD dibuat berikutnya. -->
                     <li class="nav-item">
-                        <a href="#" class="nav-link">
+                        <a href="{{ route('admin.barbershops.index', request()->query()) }}"
+                           class="nav-link {{ request()->routeIs('admin.barbershops.*') ? 'active' : '' }}">
                             <i class="nav-icon bi bi-shop"></i>
                             <p>Data Barbershop</p>
                         </a>
                     </li>
 
                     <li class="nav-item">
-                        <a href="#" class="nav-link">
+                        <a href="{{ route('admin.barbers.index', request()->query()) }}"
+                           class="nav-link {{ request()->routeIs('admin.barbers.*') ? 'active' : '' }}">
                             <i class="nav-icon bi bi-person-badge"></i>
                             <p>Data Barber</p>
                         </a>
                     </li>
 
                     <li class="nav-item">
-                        <a href="#" class="nav-link">
+                        <a href="{{ route('admin.services.index', request()->query()) }}"
+                           class="nav-link {{ request()->routeIs('admin.services.*') ? 'active' : '' }}">
                             <i class="nav-icon bi bi-scissors"></i>
-                            <p>Layanan</p>
+                            <p>Data Layanan</p>
                         </a>
                     </li>
 
                     <li class="nav-item">
-                        <a href="#" class="nav-link">
+                        <a href="{{ route('admin.bookings.index', request()->query()) }}"
+                           class="nav-link {{ request()->routeIs('admin.bookings.*') ? 'active' : '' }}">
                             <i class="nav-icon bi bi-calendar-check"></i>
-                            <p>Booking</p>
+                            <p>Data Booking</p>
                         </a>
                     </li>
 

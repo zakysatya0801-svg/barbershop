@@ -18,6 +18,8 @@ use Illuminate\Validation\ValidationException;
 
 final class BookingAvailabilityService
 {
+    private const BOOKING_TIMEZONE = 'Asia/Jakarta';
+
     private const SLOT_INTERVAL_MINUTES = 15;
 
     private const SLOT_HOLDING_STATUSES = [
@@ -210,10 +212,10 @@ final class BookingAvailabilityService
     {
         $bookingDate = CarbonImmutable::parse(
             $date,
-            config('app.timezone')
+            self::BOOKING_TIMEZONE
         )->startOfDay();
 
-        if ($bookingDate->isBefore(CarbonImmutable::today(config('app.timezone')))) {
+        if ($bookingDate->isBefore(CarbonImmutable::today(self::BOOKING_TIMEZONE))) {
             throw ValidationException::withMessages([
                 'date' => ['Tanggal reservasi tidak boleh sudah lewat.'],
             ]);

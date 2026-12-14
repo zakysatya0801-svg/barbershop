@@ -105,11 +105,11 @@ class AuthControllerTest extends TestCase
 
         $response = $this->actingAs($admin)->get('/login');
 
-        $response->assertRedirectToRoute('login');
-        $this->assertGuest();
+        $response->assertRedirectToRoute('admin.dashboard');
+        $this->assertAuthenticatedAs($admin);
     }
 
-    public function test_admin_cannot_login_through_owner_login_page(): void
+    public function test_admin_can_login_and_is_redirected_to_admin_dashboard(): void
     {
         $admin = $this->createUserWithRole('admin', verified: false);
 
@@ -118,8 +118,8 @@ class AuthControllerTest extends TestCase
             'password' => 'password',
         ]);
 
-        $response->assertRedirectToRoute('login');
-        $this->assertGuest();
+        $response->assertRedirectToRoute('admin.dashboard');
+        $this->assertAuthenticatedAs($admin);
     }
 
     public function test_owner_can_login_and_is_redirected_to_client_dashboard(): void
@@ -183,7 +183,7 @@ class AuthControllerTest extends TestCase
         ]);
 
         $response->assertOk()
-            ->assertSee('Login hanya tersedia untuk akun Owner GoBarberShop.');
+            ->assertSee('Login hanya tersedia untuk akun Admin atau Owner GoBarberShop.');
 
         $this->assertGuest();
     }
