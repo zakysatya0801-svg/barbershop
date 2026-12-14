@@ -16,6 +16,12 @@
     </div>
 @endif
 
+@if (session('status'))
+    <div class="alert alert-success" role="status">
+        {{ session('status') }}
+    </div>
+@endif
+
 {{-- ================= KARTU RINGKASAN ================= --}}
 <div class="row">
 
@@ -112,6 +118,7 @@
                     <th>Deskripsi</th>
                     <th>Jam Buka</th>
                     <th>Jam Tutup</th>
+                    <th>QR Code Toko</th>
                 </tr>
 
             </thead>
@@ -144,13 +151,54 @@
                             {{ $barbershop->close_time ?? '-' }}
                         </td>
 
+                        <td class="text-center" style="min-width: 190px;">
+                            @if ($barbershop->qr_image_url)
+                                <a
+                                    href="{{ $barbershop->qr_image_url }}"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                >
+                                    <img
+                                        src="{{ $barbershop->qr_image_url }}"
+                                        alt="QR Code {{ $barbershop->barbershop_name }}"
+                                        width="140"
+                                        height="140"
+                                        class="img-thumbnail"
+                                        loading="lazy"
+                                    >
+                                </a>
+                                <p class="small text-secondary mt-2 mb-1">
+                                    Pindai untuk membuka halaman toko.
+                                </p>
+                            @else
+                                <span class="text-secondary">QR belum tersedia.</span>
+                            @endif
+
+                            <form
+                                action="{{ route('owner.barbershop.qr-code.store', $barbershop) }}"
+                                method="POST"
+                                class="mt-2"
+                            >
+                                @csrf
+                                <button type="submit" class="btn btn-sm btn-outline-primary">
+                                    {{ $barbershop->activeToken ? 'Perbarui QR' : 'Buat QR' }}
+                                </button>
+                            </form>
+
+                            @if ($barbershop->activeToken)
+                                <small class="d-block text-secondary mt-1">
+                                    QR lama dinonaktifkan saat diperbarui.
+                                </small>
+                            @endif
+                        </td>
+
                     </tr>
 
                 @empty
 
                     <tr>
 
-                        <td colspan="5" class="text-center py-4">
+                        <td colspan="6" class="text-center py-4">
 
                             <i class="bi bi-shop fs-2 text-secondary"></i>
 
@@ -175,7 +223,7 @@
     <div class="card-footer text-secondary">
         <small>
             <i class="bi bi-info-circle me-1"></i>
-            Data yang ditampilkan merupakan barbershop milik akun Owner yang sedang login.
+            QR Code hanya menampilkan halaman barbershop milik akun Owner yang sedang login.
         </small>
     </div>
 

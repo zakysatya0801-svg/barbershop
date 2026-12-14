@@ -4,7 +4,9 @@ use App\Http\Middleware\EnsureClientOwner;
 use App\Models\GoBarberShop;
 use App\Models\Owner;
 use App\Support\Tenancy\TenantContext;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 // Dashboard utama untuk Owner yang sudah login.
 Route::get('/client/dashboard', function () {
@@ -28,7 +30,21 @@ Route::get('/client/dashboard', function () {
     abort_if(! $owner, 403, 'Profil Owner tidak ditemukan.');
 
     // Mengambil seluruh barbershop milik Owner.
-    $barbershops = $owner->goBarberShops()->get();
+    $barbershops = $owner->goBarberShops()
+        ->with('activeToken')
+        ->get();
+    /** @var FilesystemAdapter $publicDisk */
+    $publicDisk = Storage::disk('public');
+    $barbershops->each(function (GoBarberShop $barbershop) use ($publicDisk): void {
+        $qrImagePath = $barbershop->activeToken?->qrImagePath();
+        $qrImageAvailable = $qrImagePath !== null
+            && $publicDisk->exists($qrImagePath);
+
+        $barbershop->setAttribute(
+            'qr_image_url',
+            $qrImageAvailable ? $publicDisk->url($qrImagePath) : null
+        );
+    });
 
     // Menampilkan dashboard Owner.
     return view(

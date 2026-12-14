@@ -7,6 +7,7 @@ use App\Http\Controllers\Owner\BarberController;
 use App\Http\Controllers\Owner\BarberScheduleController;
 use App\Http\Controllers\Owner\BarbershopController;
 use App\Http\Controllers\Owner\BookingController as OwnerBookingController;
+use App\Http\Controllers\Owner\OwnerBarbershopQrCodeController;
 use App\Http\Controllers\Owner\OwnerSubscriptionController;
 use App\Http\Controllers\Owner\ProfileController;
 use App\Http\Controllers\Owner\ServiceController;
@@ -180,6 +181,12 @@ Route::middleware(['auth', EnsureClientOwner::class, 'active.owner'])
 
         Route::post('/barbershop', [BarbershopController::class, 'store'])
             ->name('barbershop.store');
+
+        Route::post(
+            '/barbershop/{barbershop}/qr-code',
+            [OwnerBarbershopQrCodeController::class, 'store']
+        )->whereNumber('barbershop')
+            ->name('barbershop.qr-code.store');
 
         Route::get('/barbershop/{id}/edit', [BarbershopController::class, 'edit'])
             ->name('barbershop.edit');
