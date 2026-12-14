@@ -36,12 +36,12 @@ class AdminDashboardControllerTest extends TestCase
 
         $qrToken = BarbershopQrToken::query()->sole();
 
-        Storage::disk('public')->assertExists($qrToken->qrImagePath());
+        $this->assertTrue(Storage::disk('public')->exists($qrToken->qrImagePath()));
 
         $this->get(route('admin.dashboard'))
             ->assertOk()
             ->assertSee($barbershop->barbershop_name)
-            ->assertDontSee(Storage::disk('public')->url($qrToken->qrImagePath()), false)
+            ->assertDontSee($qrToken->qrImagePath())
             ->assertDontSee('Unduh SVG')
             ->assertDontSee('Kelola QR Code barbershop')
             ->assertSee(
@@ -129,10 +129,16 @@ class AdminDashboardControllerTest extends TestCase
             ->assertSee('revenue-chart', false)
             ->assertSee('service-chart', false)
             ->assertSee('barber-chart', false)
-            ->assertSee('const bookingValues = [0,0,0,0,0,3,2]', false)
-            ->assertSee('const revenueValues = [0,0,0,0,0,0,123456]', false)
-            ->assertSee('const serviceLabels = ["Popular Cut","Second Cut"]', false)
-            ->assertSee('const barberLabels = ["Barber One","Barber Two"]', false);
+            ->assertSee('&quot;bookings&quot;:[0,0,0,0,0,3,2]', false)
+            ->assertSee('&quot;revenue&quot;:[0,0,0,0,0,0,123456]', false)
+            ->assertSee(
+                '&quot;serviceLabels&quot;:[&quot;Popular Cut&quot;,&quot;Second Cut&quot;]',
+                false
+            )
+            ->assertSee(
+                '&quot;barberLabels&quot;:[&quot;Barber One&quot;,&quot;Barber Two&quot;]',
+                false
+            );
     }
 
     public function test_admin_dashboard_supports_weekly_and_monthly_chart_periods(): void
@@ -191,7 +197,10 @@ class AdminDashboardControllerTest extends TestCase
             ->assertOk()
             ->assertSee('data-stat="services">1', false)
             ->assertSee('Available Cut')
-            ->assertSee('const serviceLabels = ["Formerly Available Cut","Available Cut"]', false);
+            ->assertSee(
+                '&quot;serviceLabels&quot;:[&quot;Formerly Available Cut&quot;,&quot;Available Cut&quot;]',
+                false
+            );
     }
 
     public function test_admin_dashboard_renders_empty_state_when_no_store_exists(): void

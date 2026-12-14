@@ -257,6 +257,14 @@
     @endif
 
     @if ($selectedBarbershop !== null)
+        <div
+            id="dashboard-chart-data"
+            data-chart-data="{{ json_encode(
+                $charts,
+                JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+            ) }}"
+            hidden
+        ></div>
         <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
         <script>
             (() => {
@@ -268,13 +276,19 @@
                     return;
                 }
 
-                const labels = @json($charts['labels']);
-                const bookingValues = @json($charts['bookings']);
-                const revenueValues = @json($charts['revenue']);
-                const serviceLabels = @json($charts['serviceLabels']);
-                const serviceValues = @json($charts['serviceBookings']);
-                const barberLabels = @json($charts['barberLabels']);
-                const barberValues = @json($charts['barberBookings']);
+                const chartDataElement = document.getElementById('dashboard-chart-data');
+                if (!chartDataElement) {
+                    return;
+                }
+
+                const chartData = JSON.parse(chartDataElement.dataset.chartData ?? '{}');
+                const labels = chartData.labels ?? [];
+                const bookingValues = chartData.bookings ?? [];
+                const revenueValues = chartData.revenue ?? [];
+                const serviceLabels = chartData.serviceLabels ?? [];
+                const serviceValues = chartData.serviceBookings ?? [];
+                const barberLabels = chartData.barberLabels ?? [];
+                const barberValues = chartData.barberBookings ?? [];
                 const axisOptions = {
                     responsive: true,
                     maintainAspectRatio: false,
