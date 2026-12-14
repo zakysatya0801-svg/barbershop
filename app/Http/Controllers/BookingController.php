@@ -334,7 +334,7 @@ class BookingController extends Controller
             'booking_date' => [
                 'required',
                 'date_format:Y-m-d',
-                'after_or_equal:today',
+                'after_or_equal:'.now('Asia/Jakarta')->toDateString(),
             ],
             'booking_time' => ['required', 'date_format:H:i'],
         ]);

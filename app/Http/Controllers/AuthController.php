@@ -20,7 +20,7 @@ class AuthController extends Controller
      */
     public function showLogin(Request $request): View|RedirectResponse
     {
-        // Jika sudah login sebagai Owner, langsung ke dashboard.
+        // Jika sudah login, langsung ke dashboard sesuai role.
         if (Auth::check()) {
             return $this->redirectByRole($request);
         }
@@ -182,13 +182,17 @@ class AuthController extends Controller
     {
         $user = $request->user();
 
+        if ($user?->hasRole('admin')) {
+            return redirect()->route('admin.dashboard');
+        }
+
         if ($user?->hasRole('owner')) {
             return redirect()->route('client.dashboard');
         }
 
         return $this->logoutAndRedirectToLogin(
             $request,
-            'Login hanya tersedia untuk akun Owner GoBarberShop.'
+            'Login hanya tersedia untuk akun Admin atau Owner GoBarberShop.'
         );
     }
 

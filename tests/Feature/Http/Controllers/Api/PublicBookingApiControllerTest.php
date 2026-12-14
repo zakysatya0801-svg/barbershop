@@ -284,6 +284,9 @@ class PublicBookingApiControllerTest extends TestCase
 
     public function test_web_booking_schedule_renders_availability_slot_picker(): void
     {
+        $this->travelTo(
+            CarbonImmutable::parse('2026-12-14 17:00:00', 'UTC')
+        );
         $date = CarbonImmutable::now(config('app.timezone'))->addDay();
         $catalog = $this->createCatalog($date->toDateString());
         $shopId = (int) $catalog['shop']->go_barbershop_id;
@@ -296,6 +299,7 @@ class PublicBookingApiControllerTest extends TestCase
         ])
             ->get(route('booking.schedule', $shopId))
             ->assertOk()
+            ->assertSee('min="2026-12-14"', false)
             ->assertSee('const availabilityBaseUrl =', false)
             ->assertSee('fetch(url', false)
             ->assertDontSee('type="time"', false);
@@ -388,6 +392,18 @@ class PublicBookingApiControllerTest extends TestCase
         $catalog = $this->createCatalog($date->toDateString());
 
         $this->getJson($this->availabilityUrl($catalog, $date->toDateString()))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['date']);
+    }
+
+    public function test_date_validation_uses_jakarta_calendar_day(): void
+    {
+        $this->travelTo(
+            CarbonImmutable::parse('2026-12-14 17:00:00', 'UTC')
+        );
+        $catalog = $this->createCatalog('2026-12-15');
+
+        $this->getJson($this->availabilityUrl($catalog, '2026-12-14'))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['date']);
     }
