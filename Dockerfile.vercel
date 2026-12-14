@@ -1,3 +1,4 @@
+
 # Build frontend Vite
 FROM node:22-alpine AS assets
 
@@ -10,11 +11,12 @@ COPY . .
 RUN npm run build
 
 
-# Laravel + FrankenPHP
-FROM dunglas/frankenphp:1-php8.3
+# Laravel + FrankenPHP dengan PHP 8.4
+FROM dunglas/frankenphp:1-php8.4-bookworm
 
 WORKDIR /app
 
+# Install PHP extensions
 RUN install-php-extensions \
     pdo_mysql \
     intl \
@@ -23,18 +25,23 @@ RUN install-php-extensions \
     bcmath \
     opcache
 
+# Install Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
+# Copy source code Laravel
 COPY . .
 
+# Install Laravel dependencies
 RUN composer install \
     --no-dev \
     --no-interaction \
     --prefer-dist \
     --optimize-autoloader
 
+# Copy hasil build Vite
 COPY --from=assets /app/public/build ./public/build
 
+# Prepare Laravel storage permissions
 RUN mkdir -p storage/framework/cache \
     storage/framework/sessions \
     storage/framework/views \
