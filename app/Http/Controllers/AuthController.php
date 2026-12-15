@@ -182,13 +182,17 @@ class AuthController extends Controller
     {
         $user = $request->user();
 
+        if ($user?->hasRole('admin')) {
+            return redirect()->route('admin.dashboard');
+        }
+
         if ($user?->hasRole('owner')) {
             return redirect()->route('client.dashboard');
         }
 
         return $this->logoutAndRedirectToLogin(
             $request,
-            'Login hanya tersedia untuk akun Owner GoBarberShop.'
+            'Login hanya tersedia untuk akun Admin atau Owner GoBarberShop.'
         );
     }
 

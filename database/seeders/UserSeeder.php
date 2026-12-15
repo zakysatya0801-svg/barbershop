@@ -16,6 +16,8 @@ class UserSeeder extends Seeder
             [
                 'name' => 'Administrator',
                 'password' => Hash::make('password'),
+                'role' => 'admin',
+                'status' => 'active',
                 'updated_at' => now(),
                 'created_at' => now(),
             ]
@@ -42,6 +44,8 @@ class UserSeeder extends Seeder
             [
                 'name' => 'Budi Santoso',
                 'password' => Hash::make('password'),
+                'role' => 'owner',
+                'status' => 'active',
                 'updated_at' => now(),
                 'created_at' => now(),
             ]
