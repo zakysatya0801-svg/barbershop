@@ -16,7 +16,7 @@ use Throwable;
 
 class OwnerSubscriptionController extends Controller
 {
-    public function show(Request $request, OwnerSubscriptionQrCode $qris): View /* menyiapkan data langganan aktif, pengajuan yang menunggu, riwayat, harga, dan URL QRIS untuk tampilan */
+    public function show(Request $request, OwnerSubscriptionQrCode $qris): View
     {
         $owner = $this->owner($request);
         $qrisImagePath = $qris->imagePath();
@@ -43,7 +43,7 @@ class OwnerSubscriptionController extends Controller
             'monthlyPrice' => OwnerSubscription::MONTHLY_PRICE,
         ]);
     }
-/* memeriksa bukti harus berupa gambar JPG/JPEG/PNG/WEBP berukuran maksimal 5 MB */
+
     public function store(
         Request $request,
         ManageOwnerSubscriptions $manageOwnerSubscriptions,
