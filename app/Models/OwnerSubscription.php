@@ -13,7 +13,7 @@ class OwnerSubscription extends Model
 {
     use HasFactory;
 
-    public const MONTHLY_PRICE = 50000;
+    public const MONTHLY_PRICE = 50000; /*  memastikan pengajuan yang sudah diproses tidak diproses ulang */
 
     public const QRIS_IMAGE_PATH = 'subscriptions/merchant-qris.png';
 
@@ -45,7 +45,7 @@ class OwnerSubscription extends Model
     }
 
     #[Scope]
-    protected function activeAt(Builder $query, CarbonInterface $instant): void
+    protected function activeAt(Builder $query, CarbonInterface $instant): void /* mendefinisikan langganan aktif: statusnya active, sudah memasuki tanggal mulai, dan belum melewati tanggal akhir. */
     {
         $query->where('status', 'active')
             ->where('starts_at', '<=', $instant)

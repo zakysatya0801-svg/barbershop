@@ -10,7 +10,7 @@ use Illuminate\Validation\ValidationException;
 
 class ManageOwnerSubscriptions
 {
-    public function startFreeTrial(Owner $owner): OwnerSubscription
+    public function startFreeTrial(Owner $owner): OwnerSubscription /* membuat uji coba gratis: aktif, bernilai Rp0, dan berakhir 30 hari kemudian */
     {
         $startsAt = now();
 
@@ -23,7 +23,7 @@ class ManageOwnerSubscriptions
             'ends_at' => $startsAt->copy()->addDays(30),
         ]);
     }
-
+/* membuat pengajuan paket bulanan berstatus pending. Harganya diambil dari konstanta harga, bukan dari nilai yang dikirim formulir. Service juga mencegah owner mengirim pengajuan baru saat masih ada pengajuan yang menunggu */
     public function requestMonthlySubscription(
         Owner $owner,
         string $paymentProofPath
@@ -51,7 +51,7 @@ class ManageOwnerSubscriptions
             ]);
         });
     }
-
+/* menangani persetujuan admin. Langganan dimulai sekarang, atau setelah langganan aktif sebelumnya berakhir, lalu berlaku satu bulan */
     public function approve(
         OwnerSubscription $subscription,
         Admin $admin
@@ -92,7 +92,7 @@ class ManageOwnerSubscriptions
             return $lockedSubscription;
         });
     }
-
+/* menangani penolakan dan menyimpan alasannya */
     public function reject(
         OwnerSubscription $subscription,
         Admin $admin,
@@ -125,7 +125,7 @@ class ManageOwnerSubscriptions
             return $lockedSubscription;
         });
     }
-
+/*  memastikan pengajuan yang sudah diproses tidak diproses ulang */
     private function ensurePending(OwnerSubscription $subscription): void
     {
         if ($subscription->status !== 'pending') {

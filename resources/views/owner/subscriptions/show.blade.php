@@ -5,6 +5,7 @@
 @section('breadcrumb', 'Langganan')
 
 @section('content')
+<!-- menampilkan status langganan, tanggal berakhir, dan pemberitahuan jika bukti pembayaran sedang menunggu admin -->
     @if ($activeSubscription)
         @php
             $isExpiringSoon = $activeSubscription->ends_at->lessThanOrEqualTo(now()->addDays(7));
@@ -37,7 +38,7 @@
             sedang menunggu konfirmasi admin.
         </div>
     @endif
-
+<!-- menampilkan paket bulanan, harga, QRIS, serta instruksi pembayaran -->
     <div class="card mb-4">
         <div class="card-header">
             <h2 class="h5 mb-0">Paket Bulanan</h2>
@@ -68,7 +69,7 @@
                     QRIS GoBarber belum tersedia. Silakan hubungi admin sebelum melakukan pembayaran.
                 </div>
             @endif
-
+<!-- menampilkan formulir unggah bukti; formulir disembunyikan saat pengajuan lain masih menunggu konfirmasi -->
             @if (! $pendingSubscription && $qrisImageUrl)
                 <form action="{{ route('owner.subscription.store') }}" method="POST" enctype="multipart/form-data">
                     @csrf
@@ -96,7 +97,7 @@
             @endif
         </div>
     </div>
-
+<!-- menampilkan riwayat, status, masa aktif, dan catatan penolakan -->
     <div class="card">
         <div class="card-header">
             <h2 class="h5 mb-0">Riwayat Langganan</h2>
